@@ -1217,7 +1217,15 @@ async function callGeminiCardOCR(images) {
 /* ============================================================ 夫婦間リアルタイム同期（Firebase） ============================================================ */
 /* ここに firebaseConfig の値を書いておくと、どの端末でもURLを開くだけで同期が使える
    （Firebaseのウェブ設定値は公開前提の識別子。実際の保護はFirestoreルールで2人のメールに限定することで行う） */
-const EMBEDDED_FIREBASE_CONFIG = null;
+const EMBEDDED_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC03YVGOUMsn65xJqLTe5Slu4c8VsVdlBA",
+  authDomain: "kakeibo-app-51979.firebaseapp.com",
+  projectId: "kakeibo-app-51979",
+  storageBucket: "kakeibo-app-51979.firebasestorage.app",
+  messagingSenderId: "19792756069",
+  appId: "1:19792756069:web:e70f0286e412515638758c",
+  measurementId: "G-E80PLBLPT9"
+};
 const FB_CONFIG_KEY = "kakeibo-firebase-config";
 const FB_SDK_VER = "10.14.1";
 let fbMods = null, fbApp = null, fbAuth = null, fbDb = null, fbUser = null, fbUnsub = null;
@@ -1232,6 +1240,8 @@ function saveFirebaseConfig(cfg) { localStorage.setItem(FB_CONFIG_KEY, JSON.stri
 function makeSetupLink() {
   const cfg = loadFirebaseConfig();
   if (!cfg) return null;
+  /* 設定がアプリに組み込まれている場合、新しい端末はURLを開くだけでよいので設定を埋め込まない */
+  if (EMBEDDED_FIREBASE_CONFIG && EMBEDDED_FIREBASE_CONFIG.apiKey) return location.origin + location.pathname;
   const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));
   return location.origin + location.pathname + "#fb=" + b64;
 }
@@ -1996,14 +2006,16 @@ function renderSettings() {
   const inUse = new Set();
   Object.values(DB.months).forEach(m => m.expenses.forEach(e => inUse.add(e.cat)));
   const fbCfg = loadFirebaseConfig();
+  const fbEmbedded = !!(EMBEDDED_FIREBASE_CONFIG && EMBEDDED_FIREBASE_CONFIG.apiKey);
   const fbConfigRaw = fbCfg ? JSON.stringify(fbCfg, null, 1) : "";
   $("#view").innerHTML = `
   <div class="card">
     <h2>☁️ 夫婦間リアルタイム同期</h2>
-    <div class="note" style="margin-bottom:10px">Firebase（Googleの無料サービス）を使って、この端末での変更を自動的にもう一方の端末にも反映します。設定方法はセットアップガイドをご覧ください。
+    <div class="note" style="margin-bottom:10px">Firebase（Googleの無料サービス）を使って、この端末での変更を自動的にもう一方の端末にも反映します。
+    ${fbEmbedded ? '<br><b style="color:var(--accent-soft-ink)">✅ 同期設定はこのアプリに組み込み済みです。新しい端末では、このページのURLを開いて下のボタンでログインするだけで同じデータが表示されます。</b>' : "設定方法はセットアップガイドをご覧ください。"}
     ${inArtifact ? '<br><b style="color:var(--minus)">⚠️ このページ（Claude内プレビュー）では同期は動作しません。GitHub Pagesで公開したURLから開いてください。</b>' : ""}</div>
     <details ${fbCfg ? "" : "open"}>
-      <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--ink2)">Firebase設定${fbCfg ? "（登録済み・変更する場合はここを開く）" : ""}</summary>
+      <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--ink2)">${fbEmbedded ? "Firebase設定（組み込み済み・通常は操作不要）" : "Firebase設定" + (fbCfg ? "（登録済み・変更する場合はここを開く）" : "")}</summary>
       <div class="field" style="margin-top:8px"><label>firebaseConfigを丸ごと貼り付け</label>
         <textarea id="fbConfigText" placeholder='const firebaseConfig = {&#10;  apiKey: "...",&#10;  authDomain: "...",&#10;  projectId: "...",&#10;  ...&#10;};' style="min-height:110px;font-size:12px">${esc(fbConfigRaw)}</textarea></div>
       <div style="margin-top:8px"><button class="btn mini ghost" id="fbConfigSave">設定を保存</button></div>
@@ -2015,8 +2027,10 @@ function renderSettings() {
     </div>
     ${fbCfg ? `
     <div style="margin-top:12px;border-top:1px solid var(--hairline);padding-top:12px">
-      <div class="note" style="margin-bottom:8px">📱 <b>別の端末（スマホ・PC）で同じデータを見るには</b>：下のボタンでリンクを作り、そのリンクをLINEやメールで自分に送って、その端末で開いてください。開くだけで設定が引き継がれるので、あとはGoogleでログインするだけです。</div>
-      <div class="frow"><button class="btn mini ghost" id="fbShareLink">🔗 引き継ぎリンクをコピー</button><span id="fbShareStatus" class="note"></span></div>
+      <div class="note" style="margin-bottom:8px">📱 <b>別の端末（スマホ・PC）で同じデータを見るには</b>：${fbEmbedded
+        ? "その端末のブラウザでこのページのURLを開き、「Googleでログイン」を押すだけです。ホーム画面に追加しておくと便利です。"
+        : "下のボタンでリンクを作り、そのリンクをLINEやメールで自分に送って、その端末で開いてください。開くだけで設定が引き継がれるので、あとはGoogleでログインするだけです。"}</div>
+      <div class="frow"><button class="btn mini ghost" id="fbShareLink">🔗 ${fbEmbedded ? "このページのURLをコピー" : "引き継ぎリンクをコピー"}</button><span id="fbShareStatus" class="note"></span></div>
       <textarea id="fbShareBox" readonly style="display:none;margin-top:8px;min-height:60px;font-size:11px" onclick="this.select()"></textarea>
     </div>` : ""}
   </div>
