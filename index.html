@@ -546,7 +546,16 @@ function renderHome() {
     return { prevTotal, usage, charge, estimate: prevTotal - usage + charge };
   })();
 
+  const syncBanner = (!inArtifact && loadFirebaseConfig() && !fbUser) ? `
+  <div class="card" style="padding:12px 16px;border-color:var(--accent);background:var(--accent-soft)">
+    <div class="frow" style="justify-content:space-between">
+      <span style="font-size:13px;font-weight:700;color:var(--accent-soft-ink)">☁️ この端末はまだ同期していません。ログインすると他の端末と同じデータになります</span>
+      <button class="btn mini" id="homeSyncBtn">Googleでログイン</button>
+    </div>
+  </div>` : "";
+
   $("#view").innerHTML = `
+  ${syncBanner}
   <div class="tiles">
     <div class="tile"><div class="tl">総収入</div><div class="tv num pos">${yen(inc)}</div><div class="ts">${hName} ${yen(m.income.ken)} ／ ${wName} ${yen(m.income.misuzu)}</div></div>
     <div class="tile"><div class="tl">総支出</div><div class="tv num" style="color:var(--minus)">${yen(exp)}</div><div class="ts">${realExpCount}件</div></div>
@@ -667,6 +676,8 @@ function renderHome() {
     </details>` : ""}
   </div>
   </div>`;
+
+  if ($("#homeSyncBtn")) $("#homeSyncBtn").onclick = fbSignIn;
 
   /* wire income */
   const wireInc = (id, key) => {
@@ -1204,15 +1215,39 @@ async function callGeminiCardOCR(images) {
 }
 
 /* ============================================================ 夫婦間リアルタイム同期（Firebase） ============================================================ */
+/* ここに firebaseConfig の値を書いておくと、どの端末でもURLを開くだけで同期が使える
+   （Firebaseのウェブ設定値は公開前提の識別子。実際の保護はFirestoreルールで2人のメールに限定することで行う） */
+const EMBEDDED_FIREBASE_CONFIG = null;
 const FB_CONFIG_KEY = "kakeibo-firebase-config";
 const FB_SDK_VER = "10.14.1";
 let fbMods = null, fbApp = null, fbAuth = null, fbDb = null, fbUser = null, fbUnsub = null;
 let fbSyncing = false, fbPushTimer = null, fbInitPromise = null;
 
 function loadFirebaseConfig() {
+  if (EMBEDDED_FIREBASE_CONFIG && EMBEDDED_FIREBASE_CONFIG.apiKey) return EMBEDDED_FIREBASE_CONFIG;
   try { const raw = localStorage.getItem(FB_CONFIG_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
 }
 function saveFirebaseConfig(cfg) { localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(cfg)); }
+/* 新しい端末へ設定を引き継ぐためのリンク（#fb=…）。開いた側は自動で設定を保存する */
+function makeSetupLink() {
+  const cfg = loadFirebaseConfig();
+  if (!cfg) return null;
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));
+  return location.origin + location.pathname + "#fb=" + b64;
+}
+function importConfigFromHash() {
+  const m = String(location.hash || "").match(/[#&]fb=([^&]+)/);
+  if (!m) return false;
+  try {
+    const cfg = JSON.parse(decodeURIComponent(escape(atob(m[1]))));
+    if (cfg && cfg.apiKey && cfg.projectId) {
+      saveFirebaseConfig(cfg);
+      history.replaceState(null, "", location.pathname + location.search);
+      return true;
+    }
+  } catch (e) { console.error("設定リンクの読み取りに失敗:", e); }
+  return false;
+}
 function parseFirebaseConfigText(text) {
   const obj = {};
   const re = /["']?(\w+)["']?\s*:\s*["']([^"']*)["']/g;
@@ -1244,7 +1279,8 @@ function fbInit() {
       authMod.onAuthStateChanged(fbAuth, user => {
         fbUser = user;
         if (user) startFbSync(); else stopFbSync();
-        if (state.view === "settings") renderSettings();
+        /* ホームの同期バナー・設定画面の状態表示をログイン状態に合わせて更新する */
+        if (state.view === "settings" || state.view === "home") render();
       });
       return true;
     } catch (e) {
@@ -1977,6 +2013,12 @@ function renderSettings() {
         : fbUser ? `<span class="badge">🟢 ${esc(fbUser.email)} と同期中</span><button class="btn mini dangr" id="fbSignOutBtn">同期を解除</button>`
         : `<button class="btn" id="fbSignInBtn">Googleでログインして同期を開始</button>`}
     </div>
+    ${fbCfg ? `
+    <div style="margin-top:12px;border-top:1px solid var(--hairline);padding-top:12px">
+      <div class="note" style="margin-bottom:8px">📱 <b>別の端末（スマホ・PC）で同じデータを見るには</b>：下のボタンでリンクを作り、そのリンクをLINEやメールで自分に送って、その端末で開いてください。開くだけで設定が引き継がれるので、あとはGoogleでログインするだけです。</div>
+      <div class="frow"><button class="btn mini ghost" id="fbShareLink">🔗 引き継ぎリンクをコピー</button><span id="fbShareStatus" class="note"></span></div>
+      <textarea id="fbShareBox" readonly style="display:none;margin-top:8px;min-height:60px;font-size:11px" onclick="this.select()"></textarea>
+    </div>` : ""}
   </div>
   <div class="card">
     <h2>🔌 API連携（写真OCR・Gmail自動取得）</h2>
@@ -2073,6 +2115,19 @@ function renderSettings() {
   };
   if ($("#fbSignInBtn")) $("#fbSignInBtn").onclick = fbSignIn;
   if ($("#fbSignOutBtn")) $("#fbSignOutBtn").onclick = () => { fbSignOut(); renderSettings(); };
+  if ($("#fbShareLink")) $("#fbShareLink").onclick = async () => {
+    const link = makeSetupLink();
+    if (!link) { toast("先にFirebase設定を保存してください"); return; }
+    const st = $("#fbShareStatus");
+    try {
+      await navigator.clipboard.writeText(link);
+      st.textContent = "✅ コピーしました。別の端末で開いてください";
+    } catch (e) {
+      const box = $("#fbShareBox");
+      box.style.display = "block"; box.value = link; box.select();
+      st.textContent = "下のリンクをコピーしてください";
+    }
+  };
 
   $("#apiSave").onclick = () => {
     s.geminiKey = $("#setGeminiKey").value.trim();
@@ -2135,9 +2190,13 @@ function render() {
   else if (state.view === "analysis") renderAnalysis();
   else renderSettings();
 }
+const importedFromLink = importConfigFromHash();
 load();
 render();
-if (loadFirebaseConfig() && !inArtifact) fbInit();
+if (loadFirebaseConfig() && !inArtifact) {
+  fbInit();
+  if (importedFromLink) toast("同期の設定を読み込みました。Googleでログインしてください");
+}
 
 /* 月バーをヘッダー直下に固定するための実測（フォント・改行差を吸収） */
 function syncHeaderHeight() {
