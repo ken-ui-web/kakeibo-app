@@ -1312,6 +1312,19 @@ async function fbSignIn() {
   }
 }
 function fbSignOut() { if (fbAuth && fbMods) fbMods.authMod.signOut(fbAuth); stopFbSync(); }
+/* 実質的なデータ量。0なら「まだ何も入力されていない端末」とみなす。
+   新しい端末は起動時に当月の枠や楽天キャッシュ行が自動生成されるため、
+   「月の数」ではなく実際に値が入っている件数で判定する */
+function dbWeight(db) {
+  let n = 0;
+  Object.values((db && db.months) || {}).forEach(m => {
+    if (!m) return;
+    n += (m.expenses || []).length;
+    n += (m.assets || []).filter(a => numVal(a && a.amount) > 0).length;
+    ["ken", "misuzu", "other"].forEach(k => { if (numVal(m.income && m.income[k]) > 0) n++; });
+  });
+  return n;
+}
 function startFbSync() {
   if (fbSyncing || !fbDb || !fbUser) return;
   fbSyncing = true;
@@ -1319,19 +1332,29 @@ function startFbSync() {
   const ref = fsMod.doc(fbDb, "families", "main");
   fsMod.getDoc(ref).then(snap => {
     const remote = snap.exists() ? snap.data() : null;
+    const localW = dbWeight(DB), remoteW = remote ? dbWeight(remote) : 0;
     const localUpdated = DB.updatedAt || 0;
     const remoteUpdated = (remote && remote.updatedAt) || 0;
-    if (remote && remoteUpdated >= localUpdated) applyRemoteDB(remote);
+    /* 空の端末が既存データを消してしまわないよう、時刻より「中身の有無」を優先して判断する */
+    if (remoteW > 0 && localW === 0) applyRemoteDB(remote);        // 新しい端末：必ずクラウド側を採用
+    else if (localW > 0 && remoteW === 0) pushToCloud(true);       // クラウドが空：この端末のデータで復旧
+    else if (remote && remoteUpdated >= localUpdated) applyRemoteDB(remote);
     else pushToCloud(true);
     fbUnsub = fsMod.onSnapshot(ref, snap2 => {
       if (!snap2.exists()) return;
       const data = snap2.data();
-      if ((data.updatedAt || 0) > (DB.updatedAt || 0)) applyRemoteDB(data);
+      if ((data.updatedAt || 0) <= (DB.updatedAt || 0)) return;
+      if (dbWeight(data) === 0 && dbWeight(DB) > 0) return;        // 空データでの上書きは受け入れない
+      applyRemoteDB(data);
     });
   }).catch(e => { console.error("Firestore sync start failed:", e); toast("同期の開始に失敗しました（Firestoreの設定・ルールを確認してください）"); fbSyncing = false; });
 }
 function stopFbSync() { if (fbUnsub) { fbUnsub(); fbUnsub = null; } fbSyncing = false; }
 function applyRemoteDB(data) {
+  /* 取り込みでデータが減る場合は、直前の状態を復元用に退避しておく */
+  try {
+    if (dbWeight(DB) > dbWeight(data)) localStorage.setItem(LS_KEY + "-rescue", JSON.stringify(DB));
+  } catch (e) {}
   const { updatedAt, ...rest } = data;
   DB = rest;
   DB.updatedAt = updatedAt;
@@ -2104,6 +2127,15 @@ function renderSettings() {
         <label class="btn ghost" style="display:inline-flex;align-items:center">📥 読み込む<input type="file" id="impJson" accept=".json" style="display:none"></label>
       </div>
       <textarea id="jsonBox" style="margin-top:10px;display:none"></textarea>
+      ${(() => {
+        let rescue = null;
+        try { rescue = JSON.parse(localStorage.getItem(LS_KEY + "-rescue") || "null"); } catch (e) {}
+        if (!rescue || dbWeight(rescue) <= dbWeight(DB)) return "";
+        return `<div style="margin-top:12px;border-top:1px solid var(--hairline);padding-top:12px">
+          <div class="note" style="margin-bottom:8px">🛟 <b>この端末には、同期で置き換わる直前のデータが残っています</b>（記録${dbWeight(rescue)}件。今表示中は${dbWeight(DB)}件）。同期後にデータが減ってしまった場合は、こちらから戻せます。</div>
+          <button class="btn dangr" id="rescueRestore">退避データを復元する（${dbWeight(rescue)}件）</button>
+        </div>`;
+      })()}
     </div>
     <div class="card">
       <h2>📱 スマホで使うには</h2>
@@ -2168,6 +2200,18 @@ function renderSettings() {
     save(); renderSettings(); toast("カテゴリを追加しました");
   };
   $$(".delRule").forEach(b => b.onclick = () => { s.rules.splice(Number(b.dataset.i), 1); save(); renderSettings(); });
+
+  if ($("#rescueRestore")) $("#rescueRestore").onclick = () => {
+    let rescue = null;
+    try { rescue = JSON.parse(localStorage.getItem(LS_KEY + "-rescue") || "null"); } catch (e) {}
+    if (!rescue) { toast("退避データが見つかりません"); return; }
+    if (!confirm(`退避データ（記録${dbWeight(rescue)}件）を復元し、同期している他の端末にも反映します。よろしいですか？`)) return;
+    DB = rescue;
+    save(); // 復元した内容を最新としてクラウドにも送る
+    localStorage.removeItem(LS_KEY + "-rescue");
+    toast("データを復元しました");
+    render();
+  };
 
   $("#expJson").onclick = async () => {
     const data = JSON.stringify(DB, null, 1);
