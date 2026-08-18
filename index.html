@@ -2197,6 +2197,13 @@ if (loadFirebaseConfig() && !inArtifact) {
   fbInit();
   if (importedFromLink) toast("同期の設定を読み込みました。Googleでログインしてください");
 }
+/* アプリを開いたまま引き継ぎリンクを踏んだ場合はページが再読み込みされないため、
+   ハッシュの変化を検知して同じ取り込み処理を走らせる */
+window.addEventListener("hashchange", () => {
+  if (!importConfigFromHash()) return;
+  render();
+  if (!inArtifact) { fbInit(); toast("同期の設定を読み込みました。Googleでログインしてください"); }
+});
 
 /* 月バーをヘッダー直下に固定するための実測（フォント・改行差を吸収） */
 function syncHeaderHeight() {
