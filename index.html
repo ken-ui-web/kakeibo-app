@@ -1,295 +1,496 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
 <title>わが家の家計簿</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="夫婦で使う家計簿。収入・支出・資産・目標をまとめて管理">
+<meta name="theme-color" content="#f3f2ed">
+<meta name="apple-mobile-web-app-title" content="家計簿">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=swap">
+<script>
+/* テーマ（自動／ライト／ダーク）は端末ごとの好みなので同期せず、描画前に適用してちらつきを防ぐ */
+try { var t = localStorage.getItem("kakeibo-theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {}
+</script>
 <style>
 :root{
   color-scheme:light;
-  --page:#f7f6f1; --surface:#fffefa; --surface2:#f1efe8;
-  --ink:#1d1c18; --ink2:#5c5a52; --ink3:#8b897f;
-  --line:#e4e2d8; --hairline:rgba(29,28,24,.09);
-  --accent:#0c6e51; --accent-ink:#ffffff; --accent-soft:#e3f0ea; --accent-soft-ink:#0a5a43;
-  --danger:#c0392f; --danger-soft:#f9e8e5;
-  --plus:#0c6e51; --minus:#c0392f;
-  --chart-surface:#fcfcfb; --grid:#e1e0d9; --axis:#c3c2b7; --muted:#898781;
+  --page:#f3f2ed; --surface:#ffffff; --surface2:#f5f4ef; --surface3:#ebe9e2;
+  --ink:#1a1a17; --ink2:#56544c; --ink3:#8b897f;
+  --line:#e6e4dc; --hairline:rgba(26,26,23,.075);
+  --accent:#0d7a58; --accent-deep:#0a5c43; --accent-ink:#ffffff; --accent-soft:#e2f1ea; --accent-soft-ink:#0a5a43;
+  --hero1:#0a5a42; --hero2:#13906a;
+  --danger:#c63b30; --danger-soft:#fbe9e6;
+  --warn:#a8670c; --warn-soft:#fcf0d9;
+  --plus:#0d7a58; --minus:#cf4136;
+  --chart-surface:transparent; --grid:#e8e6de; --axis:#c9c7bc; --muted:#8b897f;
   --inc:#2a78d6; --exp:#e34948; --asset:#1baf7a; --asset2:#256abf;
-  --shadow:0 1px 2px rgba(29,28,24,.05),0 4px 16px rgba(29,28,24,.06);
-  --r:14px;
+  --shadow-sm:0 1px 2px rgba(26,26,23,.05);
+  --shadow:0 1px 2px rgba(26,26,23,.04),0 6px 20px rgba(26,26,23,.05);
+  --shadow-lg:0 10px 40px rgba(26,26,23,.18);
+  --r:18px; --r-sm:12px;
+  --hdr-bg:rgba(243,242,237,.86);
 }
 @media (prefers-color-scheme:dark){
   :root:where(:not([data-theme="light"])){
     color-scheme:dark;
-    --page:#121210; --surface:#1c1c19; --surface2:#232320;
-    --ink:#f0efe9; --ink2:#b6b4aa; --ink3:#84827a;
-    --line:#31302b; --hairline:rgba(255,255,255,.09);
-    --accent:#38b389; --accent-ink:#0c1f18; --accent-soft:#1d332b; --accent-soft-ink:#7ed9b9;
-    --danger:#e37166; --danger-soft:#3a221f;
-    --plus:#4cc79c; --minus:#e37166;
-    --chart-surface:#1a1a19; --grid:#2c2c2a; --axis:#383835; --muted:#898781;
-    --inc:#3987e5; --exp:#e66767; --asset:#199e70; --asset2:#5598e7;
-    --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.35);
+    --page:#111210; --surface:#1b1c19; --surface2:#232420; --surface3:#2c2d29;
+    --ink:#f0efe9; --ink2:#b8b6ac; --ink3:#86847b;
+    --line:#2f302b; --hairline:rgba(255,255,255,.07);
+    --accent:#3dbb8f; --accent-deep:#2a9a73; --accent-ink:#06140f; --accent-soft:#1b3229; --accent-soft-ink:#83dcbc;
+    --hero1:#0c3f30; --hero2:#156b51;
+    --danger:#ec7a6f; --danger-soft:#3b2220;
+    --warn:#e3a94b; --warn-soft:#3a2e18;
+    --plus:#52cc9f; --minus:#ec7a6f;
+    --grid:#2b2c28; --axis:#3a3b36; --muted:#86847b;
+    --inc:#4b93ea; --exp:#ea6a6a; --asset:#22b07f; --asset2:#5598e7;
+    --shadow-sm:0 1px 2px rgba(0,0,0,.3);
+    --shadow:0 1px 2px rgba(0,0,0,.35),0 6px 20px rgba(0,0,0,.25);
+    --shadow-lg:0 10px 40px rgba(0,0,0,.55);
+    --hdr-bg:rgba(17,18,16,.84);
   }
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
-  --page:#121210; --surface:#1c1c19; --surface2:#232320;
-  --ink:#f0efe9; --ink2:#b6b4aa; --ink3:#84827a;
-  --line:#31302b; --hairline:rgba(255,255,255,.09);
-  --accent:#38b389; --accent-ink:#0c1f18; --accent-soft:#1d332b; --accent-soft-ink:#7ed9b9;
-  --danger:#e37166; --danger-soft:#3a221f;
-  --plus:#4cc79c; --minus:#e37166;
-  --chart-surface:#1a1a19; --grid:#2c2c2a; --axis:#383835; --muted:#898781;
-  --inc:#3987e5; --exp:#e66767; --asset:#199e70; --asset2:#5598e7;
-  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.35);
+  --page:#111210; --surface:#1b1c19; --surface2:#232420; --surface3:#2c2d29;
+  --ink:#f0efe9; --ink2:#b8b6ac; --ink3:#86847b;
+  --line:#2f302b; --hairline:rgba(255,255,255,.07);
+  --accent:#3dbb8f; --accent-deep:#2a9a73; --accent-ink:#06140f; --accent-soft:#1b3229; --accent-soft-ink:#83dcbc;
+  --hero1:#0c3f30; --hero2:#156b51;
+  --danger:#ec7a6f; --danger-soft:#3b2220;
+  --warn:#e3a94b; --warn-soft:#3a2e18;
+  --plus:#52cc9f; --minus:#ec7a6f;
+  --grid:#2b2c28; --axis:#3a3b36; --muted:#86847b;
+  --inc:#4b93ea; --exp:#ea6a6a; --asset:#22b07f; --asset2:#5598e7;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.3);
+  --shadow:0 1px 2px rgba(0,0,0,.35),0 6px 20px rgba(0,0,0,.25);
+  --shadow-lg:0 10px 40px rgba(0,0,0,.55);
+  --hdr-bg:rgba(17,18,16,.84);
 }
-:root[data-theme="light"]{
-  color-scheme:light;
-  --page:#f7f6f1; --surface:#fffefa; --surface2:#f1efe8;
-  --ink:#1d1c18; --ink2:#5c5a52; --ink3:#8b897f;
-  --line:#e4e2d8; --hairline:rgba(29,28,24,.09);
-  --accent:#0c6e51; --accent-ink:#ffffff; --accent-soft:#e3f0ea; --accent-soft-ink:#0a5a43;
-  --danger:#c0392f; --danger-soft:#f9e8e5;
-  --plus:#0c6e51; --minus:#c0392f;
-  --chart-surface:#fcfcfb; --grid:#e1e0d9; --axis:#c3c2b7; --muted:#898781;
-  --inc:#2a78d6; --exp:#e34948; --asset:#1baf7a; --asset2:#256abf;
-  --shadow:0 1px 2px rgba(29,28,24,.05),0 4px 16px rgba(29,28,24,.06);
-}
+
 *{box-sizing:border-box;margin:0;padding:0}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 body{
   background:var(--page); color:var(--ink);
-  font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;
-  font-size:15px; line-height:1.6;
-  padding-bottom:76px;
+  font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;
+  font-size:15px; line-height:1.6; min-height:100vh;
+  padding-bottom:calc(92px + env(safe-area-inset-bottom));
 }
-button{font-family:inherit;cursor:pointer}
-input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
-.num{font-variant-numeric:tabular-nums}
+body.noscroll{overflow:hidden}
+button{font-family:inherit;cursor:pointer;color:inherit}
+input,select,textarea{font-family:inherit;font-size:16px;color:var(--ink)}
+table{font-size:inherit}
+a{color:var(--accent)}
+.num{font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.ico{display:block;flex:none}
+[hidden]{display:none!important}
 
 /* ---------- header ---------- */
 header{
   position:sticky;top:0;z-index:30;
-  background:var(--surface);border-bottom:1px solid var(--line);
+  background:var(--hdr-bg);
+  -webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px);
+  border-bottom:1px solid var(--line);
+  padding-top:env(safe-area-inset-top);
 }
-.hd-in{max-width:1080px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:16px}
-.brand{font-weight:700;font-size:16px;letter-spacing:.02em;white-space:nowrap}
-.brand small{display:block;font-size:10px;font-weight:600;color:var(--accent);letter-spacing:.14em}
-.top-tabs{display:none;gap:4px;margin-left:auto}
+.hd-in{max-width:1120px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px;letter-spacing:.02em;white-space:nowrap;border:0;background:none;padding:0}
+.brand-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(140deg,var(--hero2),var(--hero1));display:grid;place-items:center;color:#fff;font-size:15px;font-weight:800;box-shadow:var(--shadow-sm)}
+.top-tabs{display:none;gap:2px;margin-left:18px}
 .top-tabs button{
-  border:0;background:none;color:var(--ink2);font-size:14px;font-weight:600;
+  border:0;background:none;color:var(--ink2);font-size:14px;font-weight:700;
   padding:8px 14px;border-radius:99px;
 }
-.top-tabs button.on{background:var(--accent-soft);color:var(--accent-soft-ink)}
-@media(min-width:760px){
-  body{padding-bottom:24px}
+.top-tabs button:hover{background:var(--surface3)}
+.top-tabs button.on{background:var(--ink);color:var(--page)}
+.hd-right{margin-left:auto;display:flex;align-items:center;gap:6px}
+.hd-btn{width:38px;height:38px;border-radius:12px;border:0;background:none;color:var(--ink2);display:grid;place-items:center}
+.hd-btn:hover,.hd-btn.on{background:var(--surface3);color:var(--ink)}
+.sync{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:4px 10px 4px 8px;font-size:11.5px;font-weight:700;color:var(--ink2);white-space:nowrap}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--ink3)}
+.sync.ok i{background:#22b07f;box-shadow:0 0 0 3px rgba(34,176,127,.18)}
+.sync.warn i{background:#e3a94b}
+.sync.err{color:var(--minus);border-color:var(--danger)}
+.sync.err i{background:var(--minus)}
+@media(max-width:350px){.sync span{display:none}.sync{padding:7px}}
+@media(min-width:860px){
+  body{padding-bottom:40px}
   .top-tabs{display:flex}
   .bottombar{display:none!important}
 }
 
 /* ---------- month bar ---------- */
-#monthbarSlot{position:sticky;top:var(--header-h,56px);z-index:29;background:var(--page);border-bottom:1px solid transparent}
-#monthbarSlot:has(.monthbar){border-bottom-color:var(--line)}
-.monthbar{max-width:1080px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:8px}
-.monthbar .mv{font-size:20px;font-weight:700;letter-spacing:.02em;min-width:9em;text-align:center}
+#monthbarSlot{position:sticky;top:var(--header-h,56px);z-index:29;background:var(--page)}
+#monthbarSlot:has(.monthbar){border-bottom:1px solid var(--line)}
+.monthbar{max-width:1120px;margin:0 auto;padding:8px 16px;display:flex;align-items:center;justify-content:center;gap:6px;position:relative}
 .mbtn{
-  width:38px;height:38px;border-radius:12px;border:1px solid var(--line);
-  background:var(--surface);color:var(--ink);font-size:16px;line-height:1;
+  width:38px;height:38px;border-radius:12px;border:0;background:none;color:var(--ink2);display:grid;place-items:center;
 }
-.mbtn:active{background:var(--surface2)}
-.monthbar input[type=month]{
-  border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:6px 10px;margin-left:auto;
-}
+.mbtn:hover{background:var(--surface3)}
+.mbtn:active{background:var(--surface3)}
+.mv{position:relative;display:inline-flex;align-items:center;gap:6px;font-size:18px;font-weight:800;letter-spacing:.02em;min-width:8.5em;justify-content:center;padding:4px 10px;border-radius:12px;cursor:pointer}
+.mv:hover{background:var(--surface3)}
+.mv input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
+.mv .ico{color:var(--ink3)}
+.now-chip{position:absolute;right:16px}
+@media(max-width:420px){.now-chip{position:static}.mv{min-width:7.5em;font-size:17px}}
 
 /* ---------- layout ---------- */
-main{max-width:1080px;margin:0 auto;padding:14px 16px 40px;display:grid;gap:14px}
-@media(min-width:900px){ .cols2{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start} }
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:16px}
-.card h2{font-size:13px;font-weight:700;color:var(--ink2);letter-spacing:.08em;margin-bottom:12px;display:flex;align-items:center;gap:8px}
-.card h2 .sp{margin-left:auto;font-weight:600;letter-spacing:0}
-
-/* ---------- summary tiles ---------- */
-.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-@media(min-width:760px){.tiles{grid-template-columns:repeat(4,1fr)}}
-.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:12px 14px}
-.tile .tl{font-size:11px;font-weight:700;color:var(--ink3);letter-spacing:.08em}
-.tile .tv{font-size:21px;font-weight:800;letter-spacing:.01em;margin-top:2px}
-.tile .ts{font-size:11px;color:var(--ink3);margin-top:2px}
+main{max-width:1120px;margin:0 auto;padding:16px 16px 40px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.cols2,.cols-dash{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media(min-width:900px){
+  .cols2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+  .cols-dash{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}
+}
+.stack{display:grid;gap:14px;align-content:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px}
+.card-h{display:flex;align-items:center;gap:8px;margin-bottom:14px;min-height:24px}
+.card-h h2{font-size:15px;font-weight:800;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+.card-h h2 .em{font-size:17px}
+.card-h .sp{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--ink2)}
+.page-title{font-size:22px;font-weight:800;letter-spacing:.02em;padding:4px 2px 0}
+.page-sub{font-size:13px;color:var(--ink3);padding:0 2px;margin-top:-8px}
+.linkbtn{border:0;background:none;color:var(--accent);font-weight:700;font-size:13px;padding:4px 6px;border-radius:8px;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+.linkbtn:hover{background:var(--accent-soft)}
 .pos{color:var(--plus)} .neg{color:var(--minus)}
+.muted-t{color:var(--ink3)}
+.note{font-size:12.5px;color:var(--ink3);line-height:1.75}
+.note b{color:var(--ink2)}
+.empty{color:var(--ink3);font-size:13px;text-align:center;padding:22px 8px;line-height:1.8}
+.divider{border-top:1px solid var(--line);margin:16px 0}
 
-/* ---------- goal ---------- */
-.goalbar{height:10px;border-radius:99px;background:var(--surface2);overflow:hidden;margin:10px 0 6px}
-.goalbar i{display:block;height:100%;border-radius:99px;background:var(--accent);transition:width .5s ease}
-.goal-nums{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2)}
-.goal-big{font-size:22px;font-weight:800;white-space:nowrap}
-.goalcompact{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--accent-soft);color:var(--accent-soft-ink)}
-.badge.warn{background:var(--danger-soft);color:var(--minus)}
+/* ---------- hero ---------- */
+.hero{
+  position:relative;overflow:hidden;border-radius:22px;padding:20px 20px 16px;color:#fff;
+  background:radial-gradient(120% 140% at 100% 0%,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 46%),linear-gradient(135deg,var(--hero1),var(--hero2));
+  box-shadow:0 8px 28px rgba(10,90,66,.25);
+}
+.hero::after{content:"";position:absolute;right:-60px;bottom:-80px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.06)}
+.hero>*{position:relative;z-index:1}
+.hero-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hero-label{font-size:13px;font-weight:700;opacity:.88}
+.hero-pill{margin-left:auto;font-size:11.5px;font-weight:800;background:rgba(255,255,255,.16);border-radius:99px;padding:3px 10px}
+.hero-big{font-size:clamp(34px,9vw,44px);font-weight:800;letter-spacing:.01em;line-height:1.15;margin-top:4px}
+.hero-sub{font-size:12.5px;opacity:.85;margin-top:2px}
+.hero-split{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.hs{border:0;text-align:left;background:rgba(255,255,255,.12);border-radius:14px;padding:10px 12px;color:#fff;display:flex;flex-direction:column;gap:1px;transition:background .15s}
+.hs:hover{background:rgba(255,255,255,.18)}
+.hs-l{font-size:11.5px;font-weight:700;opacity:.85;display:flex;align-items:center;gap:5px}
+.hs-v{font-size:19px;font-weight:800}
+.hs-d{font-size:11px;font-weight:700;opacity:.9}
+.hero-pace{margin-top:12px;font-size:12.5px;background:rgba(0,0,0,.14);border-radius:12px;padding:8px 12px;line-height:1.6}
+.hero-pace b{font-weight:800}
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.qbtn{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--ink2);box-shadow:var(--shadow-sm)}
+.qbtn .qi{font-size:20px;line-height:1}
+.qbtn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ---------- delta / badges ---------- */
+.delta{display:inline-flex;align-items:center;gap:2px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.delta.good{color:var(--plus)} .delta.bad{color:var(--minus)} .delta.flat{color:var(--ink3)}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--accent-soft);color:var(--accent-soft-ink);white-space:nowrap}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.badge.bad{background:var(--danger-soft);color:var(--minus)}
+.badge.gray{background:var(--surface3);color:var(--ink2)}
+
+/* ---------- progress bars ---------- */
+.bar{height:10px;border-radius:99px;background:var(--surface3);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--accent);transition:width .5s ease}
+.bar.thin{height:6px}
+.bar.warn i{background:#e3a94b}
+.bar.over i{background:var(--minus)}
+.big-num{font-size:26px;font-weight:800;letter-spacing:.01em;line-height:1.2}
+.kv{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--ink2);margin-top:6px}
+
+/* ---------- insights ---------- */
+.ins{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--hairline);font-size:13.5px;line-height:1.6}
+.ins:first-child{border-top:0;padding-top:0}
+.ins:last-child{padding-bottom:0}
+.ins .ie{font-size:17px;line-height:1.4;flex:none}
+
+/* ---------- category rows ---------- */
+.donut-wrap{display:flex;gap:20px;align-items:center;flex-wrap:wrap;justify-content:center}
+.crow{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;padding:9px 6px;border-radius:12px;border:0;background:none;width:100%;text-align:left}
+.crow:hover{background:var(--surface2)}
+.crow .cn{font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px;min-width:0}
+.crow .cn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow .ca{font-size:14px;font-weight:800;text-align:right}
+.crow .cb{grid-column:2/4;display:flex;align-items:center;gap:10px}
+.crow .cb .bar{flex:1}
+.crow .cp{font-size:11.5px;color:var(--ink3);min-width:3em;text-align:right;white-space:nowrap}
+.cic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:18px;flex:none;background:color-mix(in srgb,var(--c) 16%,transparent);grid-row:span 2}
+.cdot{width:10px;height:10px;border-radius:3px;flex:none}
+
+/* ---------- expense rows ---------- */
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.search{position:relative;flex:1;min-width:180px}
+.search .ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--ink3)}
+.search input{width:100%;padding-left:36px!important}
+.seg{display:inline-flex;background:var(--surface3);border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:9px;font-size:12.5px;font-weight:700;color:var(--ink2);white-space:nowrap}
+.seg button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm)}
+.grp{margin-top:6px}
+.grp+.grp{margin-top:14px}
+.grp-h{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800;color:var(--ink2);padding:4px 4px 6px;border-bottom:1px solid var(--line);margin-bottom:2px}
+.grp-h .amt{margin-left:auto;color:var(--ink)}
+.xrow{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;padding:9px 6px;border-radius:12px}
+.xrow:hover{background:var(--surface2)}
+.xrow:active{background:var(--surface3)}
+.xic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:17px;flex:none;background:color-mix(in srgb,var(--c) 15%,transparent)}
+.xmain{flex:1;min-width:0;display:flex;flex-direction:column}
+.xl{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xs{font-size:11.5px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xa{font-size:15px;font-weight:800;white-space:nowrap}
+.xrow.muted .xa{color:var(--ink3);font-weight:600}
+.xrow .caret{color:var(--ink3);font-size:12px;width:12px}
+.cons-sub{margin:0 0 4px 24px;padding-left:10px;border-left:2px solid var(--line)}
+.pin{font-size:11px;margin-right:3px}
+.filter-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent-soft-ink);border-radius:99px;padding:4px 6px 4px 12px;font-size:12.5px;font-weight:700}
+.filter-chip button{border:0;background:none;color:inherit;display:grid;place-items:center;padding:2px;border-radius:50%}
 
 /* ---------- forms ---------- */
 .frow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.field{display:flex;flex-direction:column;gap:4px}
-.field label{font-size:11px;font-weight:700;color:var(--ink3);letter-spacing:.06em}
-input[type=text],input[type=number],input[type=date],input[type=month],select,textarea{
-  border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 12px;min-width:0;
+.field{display:flex;flex-direction:column;gap:5px}
+.field>label,.flabel{font-size:12px;font-weight:700;color:var(--ink2);letter-spacing:.03em;display:flex;align-items:center;gap:6px}
+input[type=text],input[type=number],input[type=date],input[type=month],input[type=password],input[type=search],select,textarea{
+  border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:10px 12px;min-width:0;
+  transition:border-color .15s,background .15s;
 }
-input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-textarea{width:100%;min-height:130px;resize:vertical;font-size:13px;line-height:1.5}
+input[type=text]:hover,input[type=date]:hover,input[type=month]:hover,select:hover,textarea:hover{border-color:var(--axis)}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+textarea{width:100%;min-height:130px;resize:vertical;font-size:13px;line-height:1.55}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.check{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;color:var(--ink2);cursor:pointer;padding:4px 0}
 .btn{
-  border:0;border-radius:12px;padding:10px 18px;font-weight:700;font-size:14px;
-  background:var(--accent);color:var(--accent-ink);
+  border:0;border-radius:12px;padding:11px 18px;font-weight:800;font-size:14px;letter-spacing:.02em;
+  background:var(--accent);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  transition:filter .15s,transform .05s;
 }
-.btn:active{filter:brightness(.92)}
-.btn.ghost{background:var(--surface2);color:var(--ink)}
-.btn.mini{padding:6px 12px;font-size:12px;border-radius:9px}
+.btn:hover{filter:brightness(1.06)}
+.btn:active{transform:translateY(1px);filter:brightness(.94)}
+.btn.ghost{background:var(--surface3);color:var(--ink)}
+.btn.outline{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.btn.mini{padding:7px 12px;font-size:12.5px;border-radius:10px}
 .btn.dangr{background:var(--danger-soft);color:var(--minus)}
-.iconb{border:0;background:none;color:var(--ink3);font-size:15px;padding:4px 8px;border-radius:8px}
-.iconb:hover{background:var(--surface2)}
+.btn.block{width:100%}
+.iconb{border:0;background:none;color:var(--ink3);font-size:15px;padding:6px;border-radius:9px;display:inline-grid;place-items:center}
+.iconb:hover{background:var(--surface3);color:var(--ink)}
+.yen-input{position:relative}
+.yen-input input{width:150px;text-align:right;font-weight:800;font-size:16px;padding-right:28px}
+.yen-input::after{content:"円";position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--ink3);pointer-events:none}
 
 /* income rows */
-.inc-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--hairline)}
-.inc-row:last-child{border-bottom:0}
-.inc-name{font-weight:700;background:none;border:0;padding:0;text-align:left;font-size:15px;color:var(--ink);cursor:pointer;font-family:inherit}
-.inc-name small{display:block;font-weight:600;font-size:11px;color:var(--ink3)}
-.inc-name .caret{color:var(--accent);font-size:12px}
-.inc-detail{background:var(--surface2);border-radius:10px;padding:10px 12px;margin:2px 0 10px}
-.idrow{display:grid;grid-template-columns:1fr 110px auto;gap:6px;margin-bottom:6px}
-.idrow input{padding:6px 9px;font-size:13px}
+.inc-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--hairline)}
+.inc-name{font-weight:800;background:none;border:0;padding:0;text-align:left;font-size:15px;cursor:pointer;display:flex;align-items:center;gap:10px}
+.inc-name .who{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:17px;background:var(--surface3);flex:none}
+.inc-name small{display:block;font-weight:600;font-size:11.5px;color:var(--ink3)}
+.inc-name .caret{color:var(--accent);font-size:11px}
+.inc-detail{background:var(--surface2);border-radius:14px;padding:12px;margin:0 0 10px}
+.idrow{display:grid;grid-template-columns:1fr 120px auto;gap:6px;margin-bottom:6px}
+.idrow input{padding:7px 10px;font-size:14px;background:var(--surface)}
 .idrow .ida{text-align:right}
-.editAmt{border:0;background:none;font-weight:600;font-size:14px;color:var(--ink);cursor:pointer;padding:2px 4px;border-radius:6px;font-family:inherit}
-.editAmt:hover{background:var(--surface2)}
-.pin{font-size:11px}
-.yen-input{position:relative}
-.yen-input input{width:150px;text-align:right;font-weight:700;font-size:16px;padding-right:26px}
-.yen-input::after{content:"円";position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--ink3)}
 
-/* expense list */
-.exp-add{display:grid;grid-template-columns:64px 1fr;gap:8px;margin-bottom:6px}
-.exp-add .full{grid-column:1/-1}
-.catchips{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1}
+/* category chips & grid */
 .chip{
   border:1px solid var(--line);background:var(--surface);border-radius:99px;
-  padding:5px 12px;font-size:12px;font-weight:600;color:var(--ink2);display:inline-flex;align-items:center;gap:6px;
+  padding:6px 12px;font-size:12.5px;font-weight:700;color:var(--ink2);display:inline-flex;align-items:center;gap:6px;white-space:nowrap
 }
+.chip:hover{border-color:var(--axis)}
 .chip .dot{width:8px;height:8px;border-radius:50%}
 .chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-soft-ink)}
-.grp{margin-top:10px}
-.grp-h{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--ink2);padding:6px 0 2px}
-.grp-h .dot{width:9px;height:9px;border-radius:50%}
-.grp-h .amt{margin-left:auto}
-.exp-item{display:flex;align-items:center;gap:8px;padding:7px 0 7px 17px;border-top:1px solid var(--hairline);font-size:14px}
-.exp-item .d{color:var(--ink3);font-size:12px;width:2.6em}
-.exp-item .l{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:none;text-align:left;font-size:14px;color:var(--ink);cursor:pointer;padding:2px 4px;border-radius:6px;font-family:inherit}
-.exp-item .l:hover{background:var(--surface2)}
-.catPickRow{padding:4px 0 8px 34px}
-.exp-item .a{font-weight:600}
-.empty{color:var(--ink3);font-size:13px;text-align:center;padding:18px 0}
-
-/* donut */
-.donut-wrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap;justify-content:center}
-.legend{flex:1;min-width:220px;display:flex;flex-direction:column;gap:2px}
-.leg-row{display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0}
-.leg-row .dot{width:10px;height:10px;border-radius:3px;flex:none}
-.leg-row .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.leg-row .pc{color:var(--ink3);font-size:11px;width:3.4em;text-align:right}
-.leg-row .am{font-weight:600}
+.catchips{display:flex;flex-wrap:wrap;gap:6px}
+.catgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@media(min-width:520px){.catgrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.catb{min-width:0;word-break:keep-all;overflow-wrap:anywhere;border:1.5px solid transparent;background:var(--surface2);border-radius:14px;padding:8px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:700;color:var(--ink2);line-height:1.25;min-height:62px}
+.catb .ce{font-size:20px;line-height:1.1}
+.catb:hover{background:var(--surface3)}
+.catb.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface));color:var(--ink)}
+.catb.guess:not(.on){border-style:dashed;border-color:color-mix(in srgb,var(--c) 70%,transparent)}
 
 /* assets */
-.as-row{display:grid;grid-template-columns:auto 1fr auto auto auto;gap:8px;align-items:center;padding:6px 0 0;border-bottom:0}
-.as-row input.nm{font-size:14px;padding:7px 10px}
-.as-row input.am{width:130px;text-align:right;font-weight:700;padding:7px 10px}
-.invEval{display:flex;align-items:center;gap:10px;padding:4px 0 8px 40px;flex-wrap:wrap;border-bottom:1px solid var(--hairline)}
-.invEval .field{gap:2px}
-.invEval .field label{font-size:10px}
-.invEval input.ev{width:110px;text-align:right;padding:5px 8px;font-size:13px}
-.invEval .invGain{font-size:12.5px;font-weight:700}
-.asset-noeval{border-bottom:1px solid var(--hairline);padding-bottom:6px}
-.typ{border:1px solid var(--line);border-radius:99px;background:var(--surface);font-size:11px;font-weight:700;padding:5px 10px;color:var(--ink2);white-space:nowrap}
+.as-item{display:grid;grid-template-columns:auto 1fr auto;gap:6px 8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--hairline)}
+.as-item:last-child{border-bottom:0}
+.as-item .nm{font-size:14.5px;font-weight:700;padding:8px 10px;width:100%}
+.as-item .as-right{display:flex;align-items:center;gap:4px}
+.as-item .as-amts{grid-column:2/4;display:flex;align-items:flex-end;gap:8px 10px;flex-wrap:wrap}
+.as-item .as-amts .field>label{font-size:10.5px;color:var(--ink3)}
+.as-item .invGain,.as-item .as-amts>.note{padding-bottom:10px}
+.as-item .am{width:160px;font-size:16px}
+.as-item .ev{width:140px;font-size:14px;font-weight:700}
+.invGain{font-size:12.5px;font-weight:800}
+.typ{border:1px solid var(--line);border-radius:99px;background:var(--surface);font-size:11.5px;font-weight:800;padding:5px 11px;color:var(--ink2);white-space:nowrap}
 .typ.inv{background:var(--accent-soft);color:var(--accent-soft-ink);border-color:transparent}
-.as-sub{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);padding-top:8px}
-.reorder{display:flex;flex-direction:column;gap:1px}
-.reorder button{padding:1px 5px;font-size:10px;line-height:1.4}
+.reorder{display:flex;flex-direction:column;gap:0}
+.reorder button{padding:1px 6px;font-size:10px;line-height:1.3}
 .reorder button:disabled{opacity:.2;cursor:default}
 .reorder button:disabled:hover{background:none}
+.split-bar{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--surface3);gap:2px;margin:12px 0 8px}
+.split-bar i{display:block;height:100%}
+.legend-row{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2)}
+.legend-row span{display:inline-flex;align-items:center;gap:6px}
+.stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:760px){.stat-grid.s4{grid-template-columns:repeat(4,1fr)}}
+.stat{background:var(--surface2);border-radius:14px;padding:12px 14px}
+.stat .sl{font-size:11.5px;font-weight:700;color:var(--ink3)}
+.stat .sv{font-size:19px;font-weight:800;margin-top:2px;line-height:1.3}
+.stat .ss{font-size:11.5px;color:var(--ink3);margin-top:1px}
 
 /* import */
-.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.subtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
 .subtabs button{
-  border:1px solid var(--line);background:var(--surface);border-radius:99px;
-  padding:7px 14px;font-size:13px;font-weight:700;color:var(--ink2);
+  border:1.5px solid var(--line);background:var(--surface);border-radius:14px;
+  padding:10px 6px;font-size:12.5px;font-weight:800;color:var(--ink2);display:flex;flex-direction:column;align-items:center;gap:3px
 }
-.subtabs button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.hint{font-size:12.5px;color:var(--ink2);background:var(--surface2);border-radius:10px;padding:10px 12px;margin-bottom:10px;line-height:1.7}
+.subtabs button .si{font-size:20px;line-height:1.1}
+.subtabs button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-soft-ink)}
+.hint{font-size:13px;color:var(--ink2);background:var(--surface2);border-radius:12px;padding:11px 13px;margin-bottom:12px;line-height:1.75}
 .hint b{color:var(--ink)}
+.hint.err{background:var(--danger-soft);color:var(--minus)}
 .pv-table{width:100%;border-collapse:collapse;font-size:13px}
-.pv-table th{font-size:11px;color:var(--ink3);text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);letter-spacing:.05em}
-.pv-table td{padding:7px 6px;border-bottom:1px solid var(--hairline);vertical-align:middle}
-.pv-table td.r{text-align:right;font-weight:600}
-.pv-table select{padding:5px 8px;font-size:12px;border-radius:8px;max-width:110px}
+.pv-table th{font-size:11px;color:var(--ink3);text-align:left;padding:6px;border-bottom:1px solid var(--line);letter-spacing:.05em;white-space:nowrap}
+.pv-table td{padding:8px 6px;border-bottom:1px solid var(--hairline);vertical-align:middle}
+.pv-table td.r{text-align:right;font-weight:700}
+.pv-table select{padding:6px 8px;font-size:12.5px;border-radius:9px;max-width:120px}
 .dup{opacity:.45}
-.scrollx{overflow-x:auto}
+.scrollx{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.filepick{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;border:2px dashed var(--line);border-radius:16px;padding:22px 14px;text-align:center;cursor:pointer;background:var(--surface2);color:var(--ink2);font-size:13px;font-weight:700;transition:border-color .15s}
+.filepick:hover{border-color:var(--accent);color:var(--accent)}
+.filepick .fi{font-size:28px;line-height:1.2}
+.filepick input{display:none}
+.filepick small{font-weight:500;color:var(--ink3)}
 
 /* analysis */
-.rangebtns{display:flex;gap:6px;margin-bottom:8px}
-.rangebtns button{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:5px 12px;font-size:12px;font-weight:700;color:var(--ink2)}
-.rangebtns button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-soft-ink)}
-.chart{background:var(--chart-surface);border:1px solid var(--hairline);border-radius:12px;padding:8px 4px 2px}
+.rangebtns{margin-bottom:4px}
+.chart{background:var(--chart-surface);border-radius:12px;padding:6px 0 2px}
 .chart svg{width:100%;height:auto;display:block}
-.leg-inline{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink2);padding:8px 10px 4px}
+.leg-inline{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);padding:6px 2px 4px}
 .leg-inline span{display:inline-flex;align-items:center;gap:6px}
 .leg-inline .dot{width:9px;height:9px;border-radius:3px}
 #tooltip{
   position:fixed;z-index:99;pointer-events:none;display:none;
-  background:var(--ink);color:var(--page);font-size:12px;line-height:1.5;
-  padding:8px 11px;border-radius:9px;box-shadow:var(--shadow);max-width:240px;
+  background:var(--ink);color:var(--page);font-size:12px;line-height:1.6;
+  padding:8px 11px;border-radius:10px;box-shadow:var(--shadow-lg);max-width:240px;
 }
 .mini-table{width:100%;border-collapse:collapse;font-size:13px}
-.mini-table th{font-size:11px;color:var(--ink3);text-align:right;padding:6px;border-bottom:1px solid var(--line)}
+.mini-table th{font-size:11px;color:var(--ink3);text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap;font-weight:700}
 .mini-table th:first-child,.mini-table td:first-child{text-align:left}
-.mini-table td{padding:6px;text-align:right;border-bottom:1px solid var(--hairline)}
+.mini-table td{padding:8px;text-align:right;border-bottom:1px solid var(--hairline);white-space:nowrap}
+.mini-table tbody tr.click{cursor:pointer}
+.mini-table tbody tr.click:hover{background:var(--surface2)}
 
 /* settings */
-.set-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--hairline);flex-wrap:wrap}
+.set-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--hairline);flex-wrap:wrap}
 .set-row:last-child{border-bottom:0}
 .cat-dot{width:12px;height:12px;border-radius:4px;flex:none}
-.note{font-size:12px;color:var(--ink3);line-height:1.7}
+.colorpick{width:34px;height:34px;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--surface);flex:none;cursor:pointer}
+.emoji-in{width:46px!important;text-align:center;font-size:18px!important;padding:6px!important}
+.bud-row{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hairline)}
+.bud-row:last-child{border-bottom:0}
+.bud-row .yen-input input{width:130px;font-size:15px;padding:8px 26px 8px 10px}
 
 /* bottom nav */
 .bottombar{
   position:fixed;left:0;right:0;bottom:0;z-index:40;
-  background:var(--surface);border-top:1px solid var(--line);
-  display:flex;justify-content:space-around;
-  padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+  background:var(--hdr-bg);
+  -webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px);
+  border-top:1px solid var(--line);
+  display:grid;grid-template-columns:repeat(5,1fr);align-items:center;
+  padding:6px 6px calc(6px + env(safe-area-inset-bottom));
 }
 .bottombar button{
-  border:0;background:none;color:var(--ink3);font-size:10.5px;font-weight:700;
-  display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 14px;border-radius:12px;
+  border:0;background:none;color:var(--ink3);font-size:10.5px;font-weight:800;
+  display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 0;border-radius:12px;
 }
-.bottombar button .ic{font-size:20px;line-height:1}
 .bottombar button.on{color:var(--accent)}
+.bottombar .bb-add{
+  width:56px;height:56px;margin:-26px auto 0;border-radius:18px;padding:0;
+  background:linear-gradient(140deg,var(--hero2),var(--hero1));color:#fff;
+  display:grid;place-items:center;box-shadow:0 8px 20px rgba(10,90,66,.35);
+}
+.fab{
+  position:fixed;right:28px;bottom:28px;z-index:40;display:none;
+  border:0;border-radius:18px;height:56px;padding:0 22px 0 18px;gap:8px;align-items:center;
+  background:linear-gradient(140deg,var(--hero2),var(--hero1));color:#fff;font-weight:800;font-size:14.5px;
+  box-shadow:0 10px 26px rgba(10,90,66,.35);
+}
+.fab:hover{filter:brightness(1.07)}
+@media(min-width:860px){.fab{display:inline-flex}}
 
+/* toast */
 #toast{
-  position:fixed;left:50%;bottom:88px;transform:translateX(-50%) translateY(20px);
-  background:var(--ink);color:var(--page);font-size:13px;font-weight:600;
-  padding:10px 20px;border-radius:99px;opacity:0;transition:.25s;z-index:90;pointer-events:none;white-space:nowrap;
+  position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(16px);
+  background:var(--ink);color:var(--page);font-size:13.5px;font-weight:600;line-height:1.55;
+  padding:11px 18px;border-radius:14px;opacity:0;transition:opacity .2s,transform .2s;z-index:120;pointer-events:none;
+  width:max-content;max-width:min(92vw,520px);display:flex;align-items:center;gap:14px;box-shadow:var(--shadow-lg)
 }
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-@media(min-width:760px){#toast{bottom:30px}}
-details.pslip summary{cursor:pointer;font-size:12px;color:var(--ink3);font-weight:600}
-details.pslip table{font-size:12px;margin-top:6px}
-details.pslip td{padding:2px 10px 2px 0;color:var(--ink2)}
+#toast.has-act{pointer-events:auto}
+#toast .tact{border:0;background:none;color:var(--accent);filter:brightness(1.35);font-weight:800;font-size:13.5px;white-space:nowrap;padding:2px 4px}
+@media(min-width:860px){#toast{bottom:32px}}
+
+/* sheet (bottom sheet on phones, dialog on PC) */
+.sheet{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-end;justify-content:center}
+.sheet-bg{position:absolute;inset:0;background:rgba(10,10,8,.42);opacity:0;transition:opacity .2s}
+.sheet-panel{
+  position:relative;width:100%;max-width:560px;max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;
+  background:var(--surface);border-radius:22px 22px 0 0;box-shadow:var(--shadow-lg);
+  padding:0 18px calc(18px + env(safe-area-inset-bottom));
+  transform:translateY(24px);opacity:0;transition:transform .22s ease,opacity .22s ease;
+}
+.sheet.open .sheet-bg{opacity:1}
+.sheet.open .sheet-panel{transform:none;opacity:1}
+.sheet-h{position:sticky;top:0;z-index:2;background:var(--surface);display:flex;align-items:center;gap:8px;padding:14px 0 10px}
+.sheet-h::before{content:"";position:absolute;left:50%;top:6px;width:38px;height:4px;border-radius:9px;background:var(--surface3);transform:translateX(-50%)}
+.sheet-h b{font-size:16px;font-weight:800}
+.sheet-h .sheet-x{margin-left:auto}
+.sheet-body{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.sheet-body>*{min-width:0}
+@media(min-width:620px){
+  .sheet{align-items:center}
+  .sheet-panel{border-radius:22px;max-height:88vh;padding-bottom:20px}
+  .sheet-h::before{display:none}
+}
+.amt-big{display:flex;align-items:center;gap:6px;border-bottom:2px solid var(--line);padding:2px 4px 6px;transition:border-color .15s}
+.amt-big:focus-within{border-color:var(--accent)}
+.amt-big .ym{font-size:24px;font-weight:800;color:var(--ink3)}
+.amt-big input{flex:1;width:100%;border:0!important;background:none!important;box-shadow:none!important;font-size:34px;font-weight:800;padding:2px 0!important;text-align:right;min-width:0}
+.amt-big .yu{font-size:15px;font-weight:700;color:var(--ink3)}
+.sheet-actions{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));background:var(--surface);padding:10px 0 4px;margin-bottom:-4px}
+.imp-shortcuts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--ink3);border-top:1px solid var(--hairline);padding-top:12px}
+.imp-shortcuts .chip{font-size:12px}
+.sub-opts{display:grid;gap:6px;padding:4px 0 0 28px}
+.sub-opts .check{font-size:12.5px;padding:2px 0}
+
+details.pslip summary,details.more summary{cursor:pointer;font-size:12.5px;color:var(--ink2);font-weight:700;padding:4px 0}
+details.pslip table{font-size:12.5px;margin-top:6px}
+details.pslip td{padding:2px 12px 2px 0;color:var(--ink2)}
+.ver{text-align:center;font-size:11px;color:var(--ink3);padding:6px 0 0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
-
+</head>
+<body>
 <header id="appHeader">
   <div class="hd-in">
-    <div class="brand">わが家の家計簿<small>KAKEIBO</small></div>
+    <button type="button" class="brand" id="brandBtn" aria-label="ホームへ"><span class="brand-mark">家</span><span>わが家の家計簿</span></button>
     <nav class="top-tabs" id="topTabs"></nav>
+    <div class="hd-right">
+      <button type="button" class="sync" id="syncBadge" hidden></button>
+      <button type="button" class="hd-btn" id="setBtn" aria-label="設定" title="設定"></button>
+    </div>
   </div>
 </header>
 <div id="monthbarSlot"></div>
 <main id="view"></main>
 <nav class="bottombar" id="bottomBar"></nav>
+<button type="button" class="fab" id="fab" aria-label="支出を追加"></button>
 <div id="tooltip" role="status"></div>
-<div id="toast"></div>
-
+<div id="toast" role="status" aria-live="polite"></div>
 <script>
 "use strict";
 /* ============================================================
@@ -396,6 +597,8 @@ function migrate() {
   if (!s.gmailQuery || OLD_GMAIL_QUERIES.includes(s.gmailQuery)) { s.gmailQuery = DEFAULT_GMAIL_QUERY; save(); }
   // 廃止されたGeminiモデル名（無料枠0でエラーになる）を現行モデルに置き換え
   if (s.geminiModel && DEPRECATED_GEMINI_MODELS.includes(s.geminiModel)) { s.geminiModel = DEFAULT_GEMINI_MODEL; save(); }
+  /* 支出をタップして編集するにはidが必要。idの無い古いデータにはメモリ上で付与する（次の保存時に一緒に保存される） */
+  Object.values(DB.months || {}).forEach(m => (m && m.expenses || []).forEach(e => { if (e && !e.id) e.id = uid(); }));
 }
 function save() {
   DB.updatedAt = Date.now();
@@ -454,240 +657,391 @@ function ensureRakutenCashRows(ym, m) {
 }
 
 /* ---------- app state ---------- */
-const state = { view: "home", cur: todayYM(), impTab: "csv", impRows: [], impNotice: "", range: 12, rangeStart: "", psParsed: null, incOpen: {}, reconcile: null, expAddOpen: false, catPickerFor: null, consolidateOpen: {} };
+const state = {
+  view: "home", cur: todayYM(), impTab: "csv", impRows: [], impNotice: "", range: 12, rangeStart: "", psParsed: null,
+  incOpen: {}, reconcile: null, consolidateOpen: {},
+  listMode: "cat", filterCat: null, search: "", searchAll: false, carriedYM: null
+};
 
-/* ---------- toast ---------- */
-let toastTimer;
-function toast(msg) {
-  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+/* ---------- icons ---------- */
+const ICON = {
+  home: '<path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-5.5h4V20"/>',
+  book: '<rect x="4.5" y="3" width="15" height="18" rx="2.5"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>',
+  wallet: '<path d="M4 7.5V6a2 2 0 0 1 2-2h11v3.5"/><rect x="3.5" y="7.5" width="17" height="12.5" rx="2.5"/><path d="M16 13.8h1.5"/>',
+  chart: '<path d="M4 20V11M10 20V5M16 20v-6M2.5 20h19"/>',
+  import: '<path d="M12 3.5v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 16.5V20h15v-3.5"/>',
+  gear: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  chevL: '<path d="M14.5 6 8.5 12l6 6"/>',
+  chevR: '<path d="M9.5 6l6 6-6 6"/>',
+  chevD: '<path d="M6 9.5l6 6 6-6"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>'
+};
+const svg = (name, size) => `<svg class="ico" viewBox="0 0 24 24" width="${size || 22}" height="${size || 22}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name] || ""}</svg>`;
+
+/* カテゴリのアイコン（絵文字）。ユーザーが設定画面で変えた場合は category.icon を優先 */
+const CAT_ICONS = { food: "🍙", loan: "🏠", util: "💡", water: "🚰", comm: "📱", schol: "🎓", gas: "⛽", daily: "🧴", subsc: "🔁", fun: "🎮", insur: "🛡️", kids: "🧸", med: "💊", social: "🎁", special: "✨", legacy: "🗄️", other: "📦" };
+const catIcon = c => (c && c.icon) || CAT_ICONS[c && c.id] || "🏷️";
+const userCats = () => DB.settings.categories.filter(c => c.id !== "legacy");
+
+/* ---------- small helpers ---------- */
+const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
+function daysInMonth(ym) { const [y, m] = ym.split("-").map(Number); return new Date(y, m, 0).getDate(); }
+function dateStr(ym, day) { return ym + "-" + String(Math.min(Math.max(1, Number(day) || 1), daysInMonth(ym))).padStart(2, "0"); }
+function monthNameOf(ym) { return Number(ym.split("-")[1]) + "月"; }
+/* uptoDay を指定すると、その日までの支出だけを集計する（今月の途中と「先月の同じ時期」を比べるため）。
+   毎月の固定費は月初にまとめて自動追加されるので、日付に関係なく含める */
+function catSumsOf(ym, uptoDay) {
+  const out = {};
+  const m = DB.months[ym];
+  if (!m) return out;
+  m.expenses.forEach(e => { if (!isChargeExpense(e) && (!uptoDay || e.recurringId || e.day <= uptoDay)) out[e.cat] = (out[e.cat] || 0) + amtOf(e); });
+  return out;
 }
-
-/* ============================================================ nav ============================================================ */
-const VIEWS = [
-  { id: "home", label: "ホーム", ic: "🏠" },
-  { id: "import", label: "取込", ic: "📥" },
-  { id: "analysis", label: "分析", ic: "📈" },
-  { id: "settings", label: "設定", ic: "⚙️" }
-];
-function renderNav() {
-  $("#topTabs").innerHTML = VIEWS.map(v => `<button data-v="${v.id}" class="${state.view === v.id ? "on" : ""}">${v.label}</button>`).join("");
-  $("#bottomBar").innerHTML = VIEWS.map(v => `<button data-v="${v.id}" class="${state.view === v.id ? "on" : ""}"><span class="ic">${v.ic}</span>${v.label}</button>`).join("");
-  $$("#topTabs button, #bottomBar button").forEach(b => b.onclick = () => { state.view = b.dataset.v; render(); window.scrollTo(0, 0); });
+function budgets() {
+  const b = DB.settings.budgets = DB.settings.budgets || { total: 0, cats: {} };
+  b.cats = b.cats || {};
+  return b;
 }
-
-function renderMonthbar() {
-  const slot = $("#monthbarSlot");
-  if (state.view !== "home") { slot.innerHTML = ""; return; }
-  slot.innerHTML = `<div class="monthbar">
-    <button class="mbtn" id="mPrev" aria-label="前の月">◀</button>
-    <div class="mv">${ymLabel(state.cur)}</div>
-    <button class="mbtn" id="mNext" aria-label="次の月">▶</button>
-    <input type="month" id="mPick" value="${state.cur}" aria-label="月を選択">
-  </div>`;
-  $("#mPrev").onclick = () => { state.cur = addMonths(state.cur, -1); render(); };
-  $("#mNext").onclick = () => { state.cur = addMonths(state.cur, 1); render(); };
-  $("#mPick").onchange = e => { if (e.target.value) { state.cur = e.target.value; render(); } };
+function deltaChip(cur, prev, upIsGood) {
+  if (!prev && !cur) return "";
+  const d = Math.round(numVal(cur) - numVal(prev));
+  if (!d) return `<span class="delta flat">前月と同じ</span>`;
+  const good = (d > 0) === upIsGood;
+  return `<span class="delta ${good ? "good" : "bad"}">${d > 0 ? "▲" : "▼"} ${yen(Math.abs(d))}</span>`;
 }
-
-/* ============================================================ HOME ============================================================ */
-function renderHome() {
-  const ym = state.cur;
+function go(view, opts) {
+  state.view = view;
+  if (opts) Object.assign(state, opts);
+  render();
+  window.scrollTo(0, 0);
+}
+/* 月データの準備：資産の前月繰越・固定費の自動追加・楽天キャッシュ行の復元（どの画面から開いても同じ） */
+function prepareMonth(ym) {
   const m = monthOf(ym, true);
-  // materialize assets by carrying forward
-  let carried = false;
   if (!m.assets) {
     const prev = latestAssets(addMonths(ym, -1));
-    if (prev) { m.assets = prev.assets.map(a => ({ ...a, id: uid() })); carried = true; save(); }
+    if (prev) { m.assets = prev.assets.map(a => ({ ...a, id: uid() })); state.carriedYM = ym; save(); }
     else m.assets = [];
   }
   ensureRecurring(ym, m);
   ensureRakutenCashRows(ym, m);
-  const { inc, exp, bal } = totals(ym);
-  const aTotal = assetTotal(m.assets);
-  const cash = assetTotal(m.assets.filter(a => a.type !== "invest"));
-  const inv = assetTotal(m.assets.filter(a => a.type === "invest"));
-  const g = DB.settings.goal || {};
-  const gap = (g.amount || 0) - aTotal;
-  const pct = g.amount ? Math.max(0, Math.min(100, aTotal / g.amount * 100)) : 0;
+  return m;
+}
 
-  // goal pacing
+/* ---------- toast（「元に戻す」付き） ---------- */
+let toastTimer;
+function toast(msg, opts) {
+  const t = $("#toast");
+  opts = opts || {};
+  t.innerHTML = `<span>${esc(msg)}</span>${opts.undo ? '<button type="button" class="tact">元に戻す</button>' : ""}`;
+  t.classList.toggle("has-act", !!opts.undo);
+  t.classList.add("show");
+  if (opts.undo) $(".tact", t).onclick = () => { clearTimeout(toastTimer); t.classList.remove("show", "has-act"); opts.undo(); };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show", "has-act"), opts.undo ? 6500 : 2800);
+}
+
+/* ============================================================ nav ============================================================ */
+const VIEWS = [
+  { id: "home", label: "ホーム", ic: "home" },
+  { id: "book", label: "収支", ic: "book" },
+  { id: "assets", label: "資産", ic: "wallet" },
+  { id: "analysis", label: "分析", ic: "chart" },
+  { id: "import", label: "取込", ic: "import" },
+  { id: "settings", label: "設定", ic: "gear" }
+];
+const viewById = id => VIEWS.find(v => v.id === id);
+function renderNav() {
+  $("#topTabs").innerHTML = ["home", "book", "assets", "analysis", "import"].map(viewById)
+    .map(v => `<button type="button" data-v="${v.id}" class="${state.view === v.id ? "on" : ""}">${v.label}</button>`).join("");
+  $("#bottomBar").innerHTML = ["home", "book", "+", "assets", "analysis"].map(id => {
+    if (id === "+") return `<button type="button" class="bb-add" id="bbAdd" aria-label="支出を追加">${svg("plus", 28)}</button>`;
+    const v = viewById(id);
+    return `<button type="button" data-v="${v.id}" class="${state.view === v.id ? "on" : ""}">${svg(v.ic, 23)}<span>${v.label}</span></button>`;
+  }).join("");
+  $$("#topTabs button[data-v], #bottomBar button[data-v]").forEach(b => b.onclick = () => go(b.dataset.v));
+  $("#bbAdd").onclick = () => openAddSheet();
+  $("#setBtn").classList.toggle("on", state.view === "settings");
+}
+
+const MONTH_VIEWS = ["home", "book", "assets"];
+function renderMonthbar() {
+  const slot = $("#monthbarSlot");
+  if (!MONTH_VIEWS.includes(state.view)) { slot.innerHTML = ""; return; }
+  const isNow = state.cur === todayYM();
+  slot.innerHTML = `<div class="monthbar">
+    <button type="button" class="mbtn" id="mPrev" aria-label="前の月">${svg("chevL", 22)}</button>
+    <label class="mv">${ymLabel(state.cur)}${svg("chevD", 16)}<input type="month" id="mPick" value="${state.cur}" aria-label="月を選択"></label>
+    <button type="button" class="mbtn" id="mNext" aria-label="次の月">${svg("chevR", 22)}</button>
+    ${isNow ? "" : '<button type="button" class="chip now-chip" id="mNow">今月へ</button>'}
+  </div>`;
+  $("#mPrev").onclick = () => { state.cur = addMonths(state.cur, -1); render(); };
+  $("#mNext").onclick = () => { state.cur = addMonths(state.cur, 1); render(); };
+  if ($("#mNow")) $("#mNow").onclick = () => { state.cur = todayYM(); render(); };
+  const pick = $("#mPick");
+  pick.onclick = () => { try { pick.showPicker(); } catch (e) {} };
+  pick.onchange = e => { if (e.target.value) { state.cur = e.target.value; render(); } };
+}
+
+/* ---------- sync status badge ---------- */
+function updateSyncBadge() {
+  const el = $("#syncBadge");
+  if (!el) return;
+  if (inArtifact || !loadFirebaseConfig()) { el.hidden = true; return; }
+  el.hidden = false;
+  let cls = "off", label = "接続中…", title = "同期の準備中です";
+  if (!navigator.onLine) { cls = "warn"; label = "オフライン"; title = "インターネットに接続されていません。この端末で入力した内容は、接続が戻ると自動で同期されます"; }
+  else if (!fbAuthReady) { cls = "off"; label = "接続中…"; }
+  else if (!fbUser) { cls = "off"; label = "未ログイン"; title = "タップしてGoogleでログインすると、他の端末と同じデータになります"; }
+  else if (fbLastError) { cls = "err"; label = "同期エラー"; title = "同期に失敗しました：" + ((fbLastError && fbLastError.message) || "") + "（タップで設定を開く）"; }
+  else if (fbSyncing) { cls = "ok"; label = "同期中"; title = fbUser.email + " で同期しています" + (fbLastOkAt ? "（最終 " + new Date(fbLastOkAt).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }) + "）" : ""); }
+  el.className = "sync " + cls;
+  el.innerHTML = `<i></i><span>${label}</span>`;
+  el.title = title;
+  el.setAttribute("aria-label", "同期の状態：" + label);
+}
+
+/* ============================================================ HOME（ダッシュボード） ============================================================ */
+function renderHome() {
+  const ym = state.cur;
+  const m = prepareMonth(ym);
+  const { inc, exp, bal } = totals(ym);
+  const prevYM = addMonths(ym, -1);
+  const pt = totals(prevYM);
+  const hasPrev = !!DB.months[prevYM] && (pt.inc > 0 || pt.exp > 0);
+  const isNow = ym === todayYM();
+  const dim = daysInMonth(ym);
+  const today = new Date().getDate();
+  const rate = inc > 0 ? Math.round(bal / inc * 100) : null;
+  const mName = monthNameOf(ym);
+  /* 今月は途中なので、先月の「同じ日まで」と比べる（月全体と比べると毎月前半は必ず減って見えてしまう） */
+  const cmpDay = isNow ? today : 0;
+  const prevExpCmp = Object.values(catSumsOf(prevYM, cmpDay)).reduce((a, b) => a + b, 0);
+  const cmpLabel = isNow ? "先月の同じ日まで比" : "先月比";
+
+  /* 月末の支出見込み：固定費はそのまま、それ以外は日割りで延長（月初は誤差が大きいので5日目以降のみ） */
   let paceHtml = "";
+  if (isNow && today >= 5 && today < dim && exp > 0) {
+    const fixed = m.expenses.filter(e => e.recurringId && !isChargeExpense(e)).reduce((s, e) => s + amtOf(e), 0);
+    const proj = fixed + (exp - fixed) / today * dim;
+    paceHtml = `<div class="hero-pace">📅 今日で${today}日目／${dim}日 ・ このペースだと月末の支出は約 <b class="num">${yen(Math.round(proj / 100) * 100)}</b>${inc ? `（残金 約 <b class="num">${yenS(Math.round((inc - proj) / 100) * 100)}</b>）` : ""}</div>`;
+  }
+
+  const hero = `<section class="hero">
+    <div class="hero-top"><span class="hero-label">${mName}の残金（収入 − 支出）</span>${rate != null ? `<span class="hero-pill">貯蓄率 ${rate}%</span>` : ""}</div>
+    <div class="hero-big num">${yenS(bal)}</div>
+    ${!inc && exp > 0 ? `<div class="hero-sub">※ ${mName}の収入がまだ入力されていないため、支出の分だけマイナスになっています</div>`
+      : hasPrev ? `<div class="hero-sub">先月（${yenS(pt.bal)}）より ${bal - pt.bal >= 0 ? "＋" : "−"}${yen(Math.abs(bal - pt.bal))}</div>` : ""}
+    <div class="hero-split">
+      <button type="button" class="hs" data-go="book"><span class="hs-l">💼 収入</span><span class="hs-v num">${yen(inc)}</span>${hasPrev && inc ? `<span class="hs-d">先月比 ${inc - pt.inc >= 0 ? "＋" : "−"}${yen(Math.abs(inc - pt.inc))}</span>` : ""}</button>
+      <button type="button" class="hs" data-go="book"><span class="hs-l">🧾 支出</span><span class="hs-v num">${yen(exp)}</span>${hasPrev ? `<span class="hs-d">${cmpLabel} ${exp - prevExpCmp >= 0 ? "＋" : "−"}${yen(Math.abs(exp - prevExpCmp))}</span>` : ""}</button>
+    </div>
+    ${paceHtml}
+  </section>`;
+
+  const syncBanner = (!inArtifact && loadFirebaseConfig() && fbAuthReady && !fbUser) ? `
+  <div class="card" style="padding:14px 16px;border-color:var(--accent);background:var(--accent-soft)">
+    <div class="frow" style="justify-content:space-between">
+      <span style="font-size:13.5px;font-weight:700;color:var(--accent-soft-ink);flex:1;min-width:200px">☁️ この端末はまだ同期していません。ログインすると、他の端末と同じデータになります</span>
+      <button type="button" class="btn mini" id="homeSyncBtn">Googleでログイン</button>
+    </div>
+  </div>` : "";
+
+  const quick = `<div class="quick">
+    <button type="button" class="qbtn" id="qAdd"><span class="qi">✏️</span>支出を入力</button>
+    <button type="button" class="qbtn" data-imp="csv"><span class="qi">💳</span>明細を取込</button>
+    <button type="button" class="qbtn" data-imp="payslip"><span class="qi">📷</span>給与明細</button>
+  </div>`;
+
+  /* ---- 気づき ---- */
+  const cs = catSumsOf(ym), pcs = catSumsOf(prevYM, cmpDay);
+  const insights = [];
+  if (inc > 0 && exp > inc) insights.push(["⚠️", `今月は支出が収入を <b class="num">${yen(exp - inc)}</b> 上回っています`]);
+  if (hasPrev) {
+    const ups = Object.keys(cs).filter(id => id !== "legacy").map(id => ({ id, d: (cs[id] || 0) - (pcs[id] || 0) })).filter(x => x.d >= 3000).sort((a, b) => b.d - a.d);
+    if (ups.length) { const c = catById(ups[0].id); insights.push([catIcon(c), `<b>${esc(c.name)}</b>が${isNow ? "先月の同じ時期" : "先月"}より <b class="num neg">${yen(ups[0].d)}</b> 増えています`]); }
+    const downs = Object.keys(pcs).filter(id => id !== "legacy" && pcs[id] > 0).map(id => ({ id, d: (pcs[id] || 0) - (cs[id] || 0) })).filter(x => x.d >= 3000).sort((a, b) => b.d - a.d);
+    if (downs.length && cmpYM(ym, todayYM()) < 0) { const c = catById(downs[0].id); insights.push([catIcon(c), `<b>${esc(c.name)}</b>は先月より <b class="num pos">${yen(downs[0].d)}</b> 少なく済みました`]); }
+  }
+  if (!inc && (cmpYM(ym, todayYM()) < 0 || (isNow && today >= 25))) insights.push(["💼", `${mName}の収入がまだ入力されていません`]);
+  const B = budgets();
+  const overCats = Object.keys(B.cats).filter(id => numVal(B.cats[id]) > 0 && (cs[id] || 0) > numVal(B.cats[id]));
+  if (overCats.length) insights.push(["🚨", `予算オーバー：${overCats.map(id => "<b>" + esc(catById(id).name) + "</b>").join("・")}`]);
+  const insightsHtml = insights.length ? `<div class="card"><div class="card-h"><h2><span class="em">💡</span>気づき</h2></div>
+    ${insights.slice(0, 4).map(([e, t]) => `<div class="ins"><span class="ie">${e}</span><span>${t}</span></div>`).join("")}</div>` : "";
+
+  /* ---- 予算 ---- */
+  const budIds = Object.keys(B.cats).filter(id => numVal(B.cats[id]) > 0 && DB.settings.categories.some(c => c.id === id));
+  const totalBudget = numVal(B.total) || budIds.reduce((s, id) => s + numVal(B.cats[id]), 0);
+  let budgetHtml;
+  if (totalBudget > 0) {
+    const left = totalBudget - exp;
+    const pct = Math.min(100, exp / totalBudget * 100);
+    const cls = exp > totalBudget ? "over" : pct >= 85 ? "warn" : "";
+    const daysLeft = dim - today + 1;
+    budgetHtml = `<div class="card">
+      <div class="card-h"><h2><span class="em">👛</span>今月の予算</h2><span class="sp"><button type="button" class="linkbtn" data-go="settings">編集 ›</button></span></div>
+      <div class="frow" style="align-items:baseline;justify-content:space-between">
+        <div class="big-num num ${left < 0 ? "neg" : ""}">${left >= 0 ? "残り " + yen(left) : yen(-left) + " オーバー"}</div>
+        ${isNow && left > 0 ? `<span class="badge">あと${daysLeft}日 ・ 1日 ${yen(Math.floor(left / daysLeft))}</span>` : ""}
+      </div>
+      <div class="bar ${cls}" style="margin:10px 0 0"><i style="width:${pct}%"></i></div>
+      <div class="kv num"><span>使った ${yen(exp)}</span><span>予算 ${yen(totalBudget)}</span></div>
+      ${budIds.length ? `<div class="divider" style="margin:14px 0 6px"></div>` + budIds.map(id => {
+        const c = catById(id), used = cs[id] || 0, bud = numVal(B.cats[id]);
+        const p = Math.min(100, used / bud * 100);
+        return `<button type="button" class="crow" data-cat="${esc(id)}">
+          <span class="cic" style="--c:${c.color}">${catIcon(c)}</span>
+          <span class="cn"><span>${esc(c.name)}</span></span>
+          <span class="ca num ${used > bud ? "neg" : ""}">${yen(used)}<span class="muted-t" style="font-weight:600;font-size:12px"> / ${yen(bud)}</span></span>
+          <span class="cb"><span class="bar thin ${used > bud ? "over" : p >= 85 ? "warn" : ""}"><i style="width:${p}%"></i></span><span class="cp num">${used > bud ? "超過" : "残" + yen(bud - used)}</span></span>
+        </button>`;
+      }).join("") : ""}
+    </div>`;
+  } else {
+    budgetHtml = `<div class="card" style="padding:14px 16px"><div class="frow" style="justify-content:space-between">
+      <span class="note" style="flex:1;min-width:200px">👛 <b>月の予算</b>を決めると、「今月あといくら使えるか」「1日あたりの目安」がここに表示されます</span>
+      <button type="button" class="btn mini outline" data-go="settings">予算を設定</button></div></div>`;
+  }
+
+  /* ---- 目標・資産 ---- */
+  const aTotal = assetTotal(m.assets);
+  const g = DB.settings.goal || {};
+  const goalHtml = `<div class="card">
+    <div class="card-h"><h2><span class="em">🎯</span>目標まで</h2><span class="sp"><button type="button" class="linkbtn" data-go="assets">資産を見る ›</button></span></div>
+    ${goalBlockHtml(g, aTotal, ym)}
+  </div>`;
+
+  /* ---- カテゴリ別 ---- */
+  const groups = Object.entries(cs).map(([id, sum]) => ({ cat: catById(id), sum })).filter(x => x.sum > 0).sort((a, b) => b.sum - a.sum);
+  const catHtml = `<div class="card">
+    <div class="card-h"><h2><span class="em">🗂</span>カテゴリ別の支出</h2><span class="sp num" style="color:var(--minus)">${yen(exp)}</span></div>
+    ${hasPrev && groups.length ? `<div class="note" style="margin:-8px 0 6px">▲▼は${isNow ? "先月の同じ日（" + today + "日）まで" : "先月"}との差です。タップでその明細を表示します。</div>` : ""}
+    ${groups.length ? `${donutHtml(groups, exp)}
+      <div style="margin-top:8px">${groups.map(x => `
+        <button type="button" class="crow" data-cat="${esc(x.cat.id)}">
+          <span class="cic" style="--c:${x.cat.color}">${catIcon(x.cat)}</span>
+          <span class="cn"><span>${esc(x.cat.name)}</span></span>
+          <span class="ca num">${yen(x.sum)}</span>
+          <span class="cb"><span class="bar thin"><i style="width:${(x.sum / exp * 100).toFixed(1)}%;background:${x.cat.color}"></i></span><span class="cp num">${(x.sum / exp * 100).toFixed(0)}%</span>${hasPrev ? deltaChip(x.sum, pcs[x.cat.id] || 0, false) : ""}</span>
+        </button>`).join("")}</div>`
+      : `<div class="empty">まだ支出がありません。<br>下の「＋」ボタンから入力するか、明細を取り込んでください。</div>`}
+  </div>`;
+
+  /* ---- 最近の支出 ---- */
+  /* 自動追加された固定費や、まだ先の日付の項目は「最近」に含めない */
+  const recent = m.expenses.map((e, i) => ({ e, i })).filter(x => !x.e.recurringId && (!isNow || x.e.day <= today))
+    .sort((a, b) => (b.e.day - a.e.day) || (b.i - a.i)).slice(0, 6).map(x => x.e);
+  const recentHtml = `<div class="card">
+    <div class="card-h"><h2><span class="em">🧾</span>最近の支出</h2><span class="sp"><button type="button" class="linkbtn" data-go="book">すべて見る ›</button></span></div>
+    ${recent.length ? recent.map(e => expRowHtml(e, ym)).join("") : '<div class="empty">この月の支出はまだありません</div>'}
+  </div>`;
+
+  $("#view").innerHTML = `
+    ${syncBanner}
+    ${hero}
+    ${quick}
+    <div class="cols-dash">
+      <div class="stack">${insightsHtml}${catHtml}</div>
+      <div class="stack">${budgetHtml}${goalHtml}${recentHtml}</div>
+    </div>`;
+
+  if ($("#homeSyncBtn")) $("#homeSyncBtn").onclick = fbSignIn;
+  $("#qAdd").onclick = () => openAddSheet();
+  wireCommon($("#view"));
+}
+
+function goalBlockHtml(g, aTotal, ym) {
+  if (!g.amount) return `<div class="empty" style="padding:10px 0">目標金額と期限を設定すると、「あといくら」と毎月の必要ペースを表示します<br><button type="button" class="btn mini outline" data-go="settings" style="margin-top:8px">目標を設定</button></div>`;
+  const gap = g.amount - aTotal;
+  const pct = Math.max(0, Math.min(100, aTotal / g.amount * 100));
+  let pace = "";
   if (g.deadline) {
     const [gy, gm] = g.deadline.split("-").map(Number);
     const [cy, cm] = ym.split("-").map(Number);
     const monthsLeft = (gy - cy) * 12 + (gm - cm);
-    if (gap <= 0) paceHtml = `<span class="badge">🎉 目標達成！</span>`;
-    else if (monthsLeft > 0) paceHtml = `<span class="badge">期限まで${monthsLeft}ヶ月 ・ 月${yen(Math.ceil(gap / monthsLeft))}ペース</span>`;
-    else paceHtml = `<span class="badge warn">期限（${g.deadline}）を過ぎています — 設定から新しい目標を</span>`;
+    if (gap <= 0) pace = `<span class="badge">🎉 目標達成！</span>`;
+    else if (monthsLeft > 0) pace = `<span class="badge">期限まで${monthsLeft}ヶ月 ・ 月 ${yen(Math.ceil(gap / monthsLeft))} ペース</span>`;
+    else pace = `<span class="badge bad">期限（${g.deadline.replaceAll("-", "/")}）を過ぎています</span>`;
   }
-
-  const hName = esc(DB.settings.husbandName || "夫"), wName = esc(DB.settings.wifeName || "妻");
-
-  // expenses grouped by category（表示上はチャージも含めて一覧に出すが、金額の合計にはチャージ分を含めない）
-  const byCat = {};
-  m.expenses.forEach(e => { (byCat[e.cat] = byCat[e.cat] || []).push(e); });
-  const catGroups = Object.entries(byCat)
-    .map(([cid, list]) => ({ cat: catById(cid), list, sum: list.reduce((s, e) => s + (isChargeExpense(e) ? 0 : amtOf(e)), 0) }))
-    .sort((a, b) => b.sum - a.sum);
-  const realExpCount = m.expenses.filter(e => !isChargeExpense(e)).length;
-
-  const catChips = DB.settings.categories.filter(c => c.id !== "legacy").map(c =>
-    `<button type="button" class="chip" data-cat="${c.id}"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</button>`).join("");
-
-  // 楽天キャッシュ残高の目安（参考値。誰が使ったかは分からないため2人分は合算・自動入力はしない）
-  const rakutenCashHint = (() => {
-    const prevA = latestAssets(addMonths(ym, -1));
-    if (!prevA) return null;
-    const prevTotal = assetTotal(prevA.assets.filter(a => (a.name || "").includes("楽天キャッシュ")));
-    const usage = m.expenses.filter(e => e.rakutenPay && !CHARGE_RE.test(e.label || "")).reduce((s, e) => s + amtOf(e), 0);
-    const charge = m.expenses.filter(e => e.rakutenPay && CHARGE_RE.test(e.label || "")).reduce((s, e) => s + amtOf(e), 0);
-    if (!usage && !charge) return null;
-    return { prevTotal, usage, charge, estimate: prevTotal - usage + charge };
-  })();
-
-  const syncBanner = (!inArtifact && loadFirebaseConfig() && !fbUser) ? `
-  <div class="card" style="padding:12px 16px;border-color:var(--accent);background:var(--accent-soft)">
-    <div class="frow" style="justify-content:space-between">
-      <span style="font-size:13px;font-weight:700;color:var(--accent-soft-ink)">☁️ この端末はまだ同期していません。ログインすると他の端末と同じデータになります</span>
-      <button class="btn mini" id="homeSyncBtn">Googleでログイン</button>
+  return `<div class="frow" style="align-items:baseline;justify-content:space-between">
+      <div class="big-num num ${gap <= 0 ? "pos" : ""}">${gap <= 0 ? "達成 +" + yen(-gap) : "あと " + yen(gap)}</div>
+      <span class="note">目標 ${yen(g.amount)}${g.deadline ? "（" + g.deadline.replaceAll("-", "/") + "）" : ""}</span>
     </div>
-  </div>` : "";
+    <div class="bar" style="margin:10px 0 0"><i style="width:${pct}%"></i></div>
+    <div class="kv num"><span>資産合計 ${yen(aTotal)}（${Math.round(pct)}%）</span>${pace}</div>`;
+}
+
+/* data-go / data-cat / data-imp / 支出行タップ など、各画面で共通の操作 */
+function wireCommon(root) {
+  $$("[data-go]", root).forEach(b => b.onclick = () => go(b.dataset.go));
+  $$(".crow[data-cat]", root).forEach(b => b.onclick = () => go("book", { filterCat: b.dataset.cat, search: "", searchAll: false }));
+  $$("[data-imp]", root).forEach(b => b.onclick = () => { closeSheet(); go("import", { impTab: b.dataset.imp, impRows: [], psParsed: null }); });
+  $$(".xrow[data-id]", root).forEach(b => b.onclick = () => openEditSheet(b.dataset.ym, b.dataset.id));
+}
+
+/* ============================================================ 収支（収入・支出の一覧） ============================================================ */
+function renderBook() {
+  const ym = state.cur;
+  const m = prepareMonth(ym);
+  const { inc, exp } = totals(ym);
+  const hName = esc(DB.settings.husbandName || "夫"), wName = esc(DB.settings.wifeName || "妻");
+  const incRow = (key, label, icon, id, sub) => `
+      <div class="inc-row">
+        <button type="button" class="inc-name incToggle" data-who="${key}"><span class="who">${icon}</span><span>${label} <span class="caret">${state.incOpen[key] ? "▼" : "▶"}</span><small>${(m.income[key + "Items"] || []).length ? "明細 " + m.income[key + "Items"].length + "項目 — タップで開く" : sub}</small></span></button>
+        <div class="yen-input"><input type="text" inputmode="numeric" id="${id}" value="${fmtIn(m.income[key])}" placeholder="0" aria-label="${label}の収入"></div>
+      </div>
+      ${incDetailEditor(m, key)}`;
 
   $("#view").innerHTML = `
-  ${syncBanner}
-  <div class="tiles">
-    <div class="tile"><div class="tl">総収入</div><div class="tv num pos">${yen(inc)}</div><div class="ts">${hName} ${yen(m.income.ken)} ／ ${wName} ${yen(m.income.misuzu)}</div></div>
-    <div class="tile"><div class="tl">総支出</div><div class="tv num" style="color:var(--minus)">${yen(exp)}</div><div class="ts">${realExpCount}件</div></div>
-    <div class="tile"><div class="tl">残金（収入−支出）</div><div class="tv num ${bal >= 0 ? "pos" : "neg"}">${yenS(bal)}</div><div class="ts">${ymLabel(ym)}</div></div>
-    <div class="tile"><div class="tl">資産合計</div><div class="tv num">${yen(aTotal)}</div><div class="ts">貯金 ${yen(cash)} ＋ 投資 ${yen(inv)}</div></div>
-  </div>
-
-  <div class="card" style="padding-bottom:12px">
-    <h2 style="margin-bottom:6px">🎯 目標まで <span class="sp">${g.amount ? "目標 " + yen(g.amount) + (g.deadline ? "（" + g.deadline.replaceAll("-", "/") + "まで）" : "") : ""}</span></h2>
-    ${g.amount ? `
-      <div class="goalcompact">
-        <div class="goal-big num ${gap <= 0 ? "pos" : ""}">${gap <= 0 ? "達成 +" + yen(-gap) : "あと " + yen(gap)}</div>
-        <div style="flex:1;min-width:160px">
-          <div class="goalbar" style="margin:3px 0 2px"><i style="width:${pct}%"></i></div>
-          <div class="goal-nums num"><span>現在 ${yen(aTotal)}（${Math.round(pct)}%）</span><span>${yen(g.amount)}</span></div>
-        </div>
-        ${paceHtml ? `<div>${paceHtml}</div>` : ""}
-      </div>
-    ` : `<div class="empty">設定タブから目標金額と期限を設定してください</div>`}
-  </div>
-
   <div class="cols2">
-  <div style="display:grid;gap:14px">
-    <div class="card">
-      <h2>💼 収入</h2>
-      <div class="inc-row">
-        <button type="button" class="inc-name incToggle" data-who="ken">${hName} <span class="caret">${state.incOpen.ken ? "▾" : "▸"}</span><small>${(m.income.kenItems || []).length ? "明細 " + m.income.kenItems.length + "項目 — タップで開く" : "タップで明細内訳を入力"}</small></button>
-        <div class="yen-input"><input type="text" inputmode="numeric" id="incKen" value="${fmtIn(m.income.ken)}" placeholder="0"></div>
-      </div>
-      ${incDetailEditor(m, "ken")}
-      <div class="inc-row">
-        <button type="button" class="inc-name incToggle" data-who="misuzu">${wName} <span class="caret">${state.incOpen.misuzu ? "▾" : "▸"}</span><small>${(m.income.misuzuItems || []).length ? "明細 " + m.income.misuzuItems.length + "項目 — タップで開く" : "タップで明細内訳を入力"}</small></button>
-        <div class="yen-input"><input type="text" inputmode="numeric" id="incMis" value="${fmtIn(m.income.misuzu)}" placeholder="0"></div>
-      </div>
-      ${incDetailEditor(m, "misuzu")}
-      <div class="inc-row">
-        <button type="button" class="inc-name incToggle" data-who="other">その他 <span class="caret">${state.incOpen.other ? "▾" : "▸"}</span><small>${(m.income.otherItems || []).length ? "明細 " + m.income.otherItems.length + "項目 — タップで開く" : "ボーナス・児童手当・臨時収入など — タップで内訳を入力"}</small></button>
-        <div class="yen-input"><input type="text" inputmode="numeric" id="incOther" value="${fmtIn(m.income.other)}" placeholder="0"></div>
-      </div>
-      ${incDetailEditor(m, "other")}
-      <div style="margin-top:10px"><button class="btn mini ghost" id="goPayslip">📷 給与明細を読み取る</button></div>
+    <div class="card" style="order:2">
+      <div class="card-h"><h2><span class="em">💼</span>収入</h2><span class="sp num pos" style="font-size:15px">${yen(inc)}</span></div>
+      ${incRow("ken", hName, "👨", "incKen", "タップで明細の内訳を入力")}
+      ${incRow("misuzu", wName, "👩", "incMis", "タップで明細の内訳を入力")}
+      ${incRow("other", "その他", "🎁", "incOther", "ボーナス・児童手当・臨時収入など")}
+      <div class="frow" style="margin-top:12px"><button type="button" class="btn mini ghost" data-imp="payslip">📷 給与明細の写真から入力</button></div>
     </div>
-
-    <div class="card">
-      <h2>🏦 資産（月末残高） ${carried ? '<span class="sp badge">前月からコピーしました</span>' : ""}</h2>
-      <div id="assetRows">
-        ${m.assets.map((a, i) => `
-        <div class="as-row ${a.type === "invest" ? "" : "asset-noeval"}" data-id="${a.id}">
-          <div class="reorder">
-            <button type="button" class="iconb moveUp" aria-label="上へ" ${i === 0 ? "disabled" : ""}>▲</button>
-            <button type="button" class="iconb moveDown" aria-label="下へ" ${i === m.assets.length - 1 ? "disabled" : ""}>▼</button>
-          </div>
-          <input class="nm" type="text" value="${esc(a.name)}" placeholder="口座名">
-          <button type="button" class="typ ${a.type === "invest" ? "inv" : ""}">${a.type === "invest" ? "投資" : "貯金"}</button>
-          <div class="yen-input"><input class="am num" type="text" inputmode="numeric" value="${fmtIn(a.amount)}" placeholder="0"></div>
-          <button type="button" class="iconb del" aria-label="削除">✕</button>
-        </div>
-        ${a.type === "invest" ? `
-        <div class="invEval" data-id="${a.id}">
-          <div class="field"><label>評価額（時価）</label><div class="yen-input"><input class="ev num" type="text" inputmode="numeric" value="${fmtIn(a.marketValue)}" placeholder="未入力"></div></div>
-          ${(numVal(a.marketValue) && numVal(a.amount)) ? (() => {
-            const gain = numVal(a.marketValue) - numVal(a.amount);
-            const pct = gain / numVal(a.amount) * 100;
-            const pctStr = (gain >= 0 ? "+" : "") + pct.toFixed(1) + "%";
-            return `<span class="invGain ${gain >= 0 ? "pos" : "neg"} num">${pctStr}（${yenS(gain)}）</span>`;
-          })() : '<span class="note">評価額を入れると増減率を表示します</span>'}
-        </div>` : ""}`).join("")}
-      </div>
-      ${rakutenCashHint ? `<div class="note" style="margin-top:8px;line-height:1.7">💡 楽天キャッシュ残高の目安：先月合計 ${yen(rakutenCashHint.prevTotal)} − 今月の利用 ${yen(rakutenCashHint.usage)}${rakutenCashHint.charge ? " ＋ チャージ " + yen(rakutenCashHint.charge) : ""} ＝ <b class="num">${yen(rakutenCashHint.estimate)}</b>（参考値。実際の金額は楽天アプリでご確認のうえ、上の欄にご自身で入力してください）</div>` : ""}
-      <div style="margin-top:8px"><button class="btn mini ghost" id="addAsset">＋ 口座を追加</button></div>
-      <div class="as-sub num"><span>貯金 <b>${yen(cash)}</b> ／ 投資 <b>${yen(inv)}</b></span><span>合計 <b>${yen(aTotal)}</b></span></div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2>🧾 支出 <span class="sp num" style="color:var(--minus)">${yen(exp)}</span></h2>
-    ${state.expAddOpen ? `
-    <form id="expForm" class="exp-add">
-      <div class="field"><label>日</label><input type="number" id="eDay" min="1" max="31" value="${cmpYM(ym, todayYM()) === 0 ? new Date().getDate() : 1}"></div>
-      <div class="field"><label>内容</label><input type="text" id="eLabel" placeholder="例：スーパーで買い物"></div>
-      <div class="field full"><label>金額（円）</label><input type="text" inputmode="numeric" id="eAmt" class="num" placeholder="例：1,280"></div>
-      <div class="catchips" id="eCats">${catChips}</div>
-      <label class="full" style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ink2);cursor:pointer"><input type="checkbox" id="eFixed">📌 固定費として登録する</label>
-      <div class="full" id="eFixedOpts" style="display:none;flex-direction:column;gap:6px;padding-left:24px;margin-top:-4px">
-        <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2);cursor:pointer"><input type="checkbox" id="eFixedForward" checked>この月以降も自動で追加する（毎月繰り返す）</label>
-        <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2);cursor:pointer"><input type="checkbox" id="eFixedBackfill">過去の月にも追加する</label>
-        <div id="eFixedBackfillFrom" style="display:none;padding-left:22px">
-          <div class="field"><label>いつから追加する？</label><input type="month" id="eFixedFrom" value="${addMonths(ym, -1)}" max="${ym}"></div>
+    <div class="card" style="order:1">
+      <div class="card-h"><h2><span class="em">🧾</span>支出</h2><span class="sp num" style="color:var(--minus);font-size:15px">${yen(exp)}</span></div>
+      <div class="toolbar">
+        <div class="search">${svg("search", 18)}<input type="search" id="xSearch" placeholder="店名・金額で検索" value="${esc(state.search)}" autocomplete="off"></div>
+        <div class="seg" role="tablist">
+          <button type="button" data-mode="cat" class="${state.listMode === "cat" ? "on" : ""}">カテゴリ別</button>
+          <button type="button" data-mode="date" class="${state.listMode === "date" ? "on" : ""}">日付順</button>
         </div>
       </div>
-      <div class="full frow" style="gap:8px;flex-wrap:nowrap">
-        <button class="btn ghost" type="button" id="eCancel" style="flex:1">キャンセル</button>
-        <button class="btn" type="submit" style="flex:2">上記の内容を追加</button>
-      </div>
-    </form>` : `
-    <button class="btn" id="eOpenBtn" style="width:100%;margin-bottom:4px">＋ 支出を追加</button>`}
-    ${donutHtml(catGroups, exp)}
-    <div id="expList">
-      ${catGroups.length ? catGroups.map(g2 => `
-        <div class="grp">
-          <div class="grp-h"><span class="dot" style="background:${g2.cat.color}"></span>${esc(g2.cat.name)}<span class="amt num">${yen(g2.sum)}</span></div>
-          ${expGroupItemsHtml(g2)}
-        </div>`).join("") : '<div class="empty">まだ支出がありません。上のフォームか「取込」タブから追加できます。</div>'}
+      <div id="xListWrap"></div>
+      <button type="button" class="btn block" id="bookAdd" style="margin-top:14px">${svg("plus", 18)}支出を追加</button>
+      ${recTemplates().length ? `
+      <details class="more" style="margin-top:16px">
+        <summary>📌 毎月の固定費（${recTemplates().length}件）</summary>
+        <div id="recList" style="margin-top:6px">
+          ${recTemplates().map(t => `
+          <div class="set-row" data-id="${t.id}">
+            <span class="xic" style="--c:${catById(t.cat).color};width:30px;height:30px;font-size:14px">${catIcon(catById(t.cat))}</span>
+            <span style="flex:1;font-size:13.5px;min-width:120px">${esc(t.label)}<br><span class="note">毎月${t.day || 27}日・${esc(catById(t.cat).name)}</span></span>
+            <div class="yen-input"><input type="text" inputmode="numeric" class="recAmt num" value="${fmtIn(t.amount)}" style="width:120px;font-size:14px" aria-label="来月以降の金額"></div>
+            <button type="button" class="iconb recDel" aria-label="削除">${svg("x", 18)}</button>
+          </div>`).join("")}
+        </div>
+        <div class="note" style="margin-top:6px">金額の変更は<b>来月以降の自動追加分</b>に反映されます（表示中の月の分は一覧の項目をタップして変更）。✕で削除すると来月以降は自動追加されません。</div>
+      </details>` : ""}
     </div>
-    ${recTemplates().length ? `
-    <details style="margin-top:14px">
-      <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--ink2)">📌 固定費の管理（${recTemplates().length}件）</summary>
-      <div id="recList" style="margin-top:6px">
-        ${recTemplates().map(t => `
-        <div class="set-row" data-id="${t.id}">
-          <span class="cat-dot" style="background:${catById(t.cat).color}"></span>
-          <span style="flex:1;font-size:13px">${esc(t.label)}<span class="note">（毎月${t.day || 27}日・${esc(catById(t.cat).name)}）</span></span>
-          <button type="button" class="editAmt num recAmt" title="来月以降の金額を変更">${yen(t.amount)}</button>
-          <button type="button" class="iconb recDel" aria-label="削除">✕</button>
-        </div>`).join("")}
-      </div>
-      <div class="note" style="margin-top:6px">金額の変更は<b>来月以降の自動追加分</b>に反映されます（表示中の月の分は上の一覧でタップして変更）。✕で削除すると来月以降は自動追加されません。</div>
-    </details>` : ""}
-  </div>
   </div>`;
 
-  if ($("#homeSyncBtn")) $("#homeSyncBtn").onclick = fbSignIn;
+  renderExpList();
+  wireCommon($("#view"));
+  $("#bookAdd").onclick = () => openAddSheet();
+  $$(".seg [data-mode]").forEach(b => b.onclick = () => { state.listMode = b.dataset.mode; $$(".seg [data-mode]").forEach(x => x.classList.toggle("on", x === b)); renderExpList(); });
+  $("#xSearch").oninput = e => { state.search = e.target.value; renderExpList(); };
 
   /* wire income */
-  const wireInc = (id, key) => {
-    $(id).onchange = e => { m.income[key] = numVal(e.target.value); save(); renderHome(); };
-  };
-  wireInc("#incKen", "ken"); wireInc("#incMis", "misuzu"); wireInc("#incOther", "other");
-  $("#goPayslip").onclick = () => { state.view = "import"; state.impTab = "payslip"; render(); window.scrollTo(0, 0); };
-
-  /* wire income detail editors */
-  $$(".incToggle").forEach(b => b.onclick = () => { const w = b.dataset.who; state.incOpen[w] = !state.incOpen[w]; renderHome(); });
+  const wireInc = (id, key) => { $("#" + id).onchange = e => { m.income[key] = numVal(e.target.value); save(); render(); }; };
+  wireInc("incKen", "ken"); wireInc("incMis", "misuzu"); wireInc("incOther", "other");
+  $$(".incToggle").forEach(b => b.onclick = () => { const w = b.dataset.who; state.incOpen[w] = !state.incOpen[w]; render(); });
   $$(".inc-detail").forEach(box => {
     const who = box.dataset.who;
     const items = m.income[who + "Items"] = m.income[who + "Items"] || [];
@@ -697,10 +1051,10 @@ function renderHome() {
     $$(".idrow", box).forEach(row => {
       const it = items[Number(row.dataset.i)];
       $(".idl", row).onchange = e => { it.label = e.target.value; save(); };
-      $(".ida", row).onchange = e => { it.amount = numVal(e.target.value); resync(); save(); renderHome(); };
-      $(".idDel", row).onclick = () => { items.splice(Number(row.dataset.i), 1); resync(); save(); renderHome(); };
+      $(".ida", row).onchange = e => { it.amount = numVal(e.target.value); resync(); save(); render(); };
+      $(".idDel", row).onclick = () => { items.splice(Number(row.dataset.i), 1); resync(); save(); render(); };
     });
-    $(".idAdd", box).onclick = () => { items.push({ label: "", amount: 0 }); save(); renderHome(); };
+    $(".idAdd", box).onclick = () => { items.push({ label: "", amount: 0 }); save(); render(); };
     $(".idCopy", box).onclick = () => {
       let p = ym, found = null;
       for (let i = 0; i < 36 && !found; i++) {
@@ -711,145 +1065,78 @@ function renderHome() {
       if (!found) { toast("コピーできる過去の明細がありません"); return; }
       m.income[who + "Items"] = found.map(x => ({ ...x }));
       resync();
-      save(); renderHome(); toast("前回の内訳をコピーしました");
+      save(); render(); toast("前回の内訳をコピーしました");
     };
   });
 
-  /* wire assets */
-  $$("#assetRows .as-row").forEach((row, idx) => {
-    const a = m.assets.find(x => x.id === row.dataset.id);
-    row.querySelector(".nm").onchange = e => { a.name = e.target.value; save(); };
-    row.querySelector(".am").onchange = e => { a.amount = numVal(e.target.value); save(); renderHome(); };
-    row.querySelector(".typ").onclick = () => { a.type = a.type === "invest" ? "cash" : "invest"; save(); renderHome(); };
-    row.querySelector(".del").onclick = () => { if (confirm(`「${a.name}」を削除しますか？`)) { m.assets = m.assets.filter(x => x.id !== a.id); save(); renderHome(); } };
-    const up = row.querySelector(".moveUp"), down = row.querySelector(".moveDown");
-    if (up) up.onclick = () => { if (idx > 0) { const t = m.assets[idx - 1]; m.assets[idx - 1] = m.assets[idx]; m.assets[idx] = t; save(); renderHome(); } };
-    if (down) down.onclick = () => { if (idx < m.assets.length - 1) { const t = m.assets[idx + 1]; m.assets[idx + 1] = m.assets[idx]; m.assets[idx] = t; save(); renderHome(); } };
-  });
-  $$("#assetRows .invEval .ev").forEach(inp => {
-    inp.onchange = e => {
-      const id = inp.closest(".invEval").dataset.id;
-      const a = m.assets.find(x => x.id === id);
-      if (a) { a.marketValue = numVal(e.target.value); save(); renderHome(); }
-    };
-  });
-  $("#addAsset").onclick = () => { m.assets.push({ id: uid(), name: "", type: "cash", amount: 0 }); save(); renderHome(); };
-
-  /* wire expense form */
-  if ($("#eOpenBtn")) $("#eOpenBtn").onclick = () => {
-    state.expAddOpen = true; renderHome();
-    setTimeout(() => { const el = $("#eLabel"); if (el) el.focus(); }, 0);
-  };
-  if ($("#eCancel")) $("#eCancel").onclick = () => { state.expAddOpen = false; renderHome(); };
-  let selCat = null;
-  $$("#eCats .chip").forEach(ch => ch.onclick = () => {
-    $$("#eCats .chip").forEach(c => c.classList.remove("on"));
-    ch.classList.add("on"); selCat = ch.dataset.cat;
-  });
-  if ($("#eFixed")) $("#eFixed").onchange = e => { $("#eFixedOpts").style.display = e.target.checked ? "flex" : "none"; };
-  if ($("#eFixedBackfill")) $("#eFixedBackfill").onchange = e => { $("#eFixedBackfillFrom").style.display = e.target.checked ? "block" : "none"; };
-  if ($("#expForm")) $("#expForm").onsubmit = e => {
-    e.preventDefault();
-    const amt = numVal($("#eAmt").value);
-    const label = $("#eLabel").value.trim();
-    if (!amt) { toast("金額を入力してください"); return; }
-    const day = Math.min(31, Math.max(1, Number($("#eDay").value) || 1));
-    const cat = selCat || guessCat(label) || "other";
-    const entry = { id: uid(), day, label: label || catById(cat).name, amount: amt, cat };
-    if ($("#eFixed").checked) {
-      const forward = $("#eFixedForward").checked;
-      const backfill = $("#eFixedBackfill").checked;
-      const fromYm = backfill ? ($("#eFixedFrom").value || ym) : ym;
-      if (backfill && cmpYM(fromYm, ym) > 0) { toast("開始月はこの月より前（または同じ月）にしてください"); return; }
-      let recId = null;
-      if (forward) {
-        const t = { id: uid(), label: entry.label, amount: amt, cat, day, since: backfill ? fromYm : ym };
-        recTemplates().push(t);
-        recId = t.id;
-        entry.recurringId = recId;
-      }
-      if (backfill) {
-        let p = fromYm;
-        while (cmpYM(p, ym) < 0) {
-          const pm = monthOf(p, true);
-          const dup = recId ? pm.expenses.some(x => x.recurringId === recId) : false;
-          if (!dup) pm.expenses.push({ id: uid(), day, label: entry.label, amount: amt, cat, ...(recId ? { recurringId: recId } : {}) });
-          p = addMonths(p, 1);
-        }
-      }
-      toast((forward ? "固定費として登録しました（来月以降も自動で追加されます）" : "支出を追加しました") + (backfill ? "。過去の月にもまとめて追加しました" : ""));
-    } else {
-      toast("支出を追加しました");
-    }
-    m.expenses.push(entry);
-    state.expAddOpen = false;
-    save(); renderHome();
-  };
-  $$("#expList .editAmt").forEach(b => b.onclick = () => {
-    const id = b.closest(".exp-item").dataset.id;
-    const e = m.expenses.find(x => x.id === id);
-    const v = prompt(`「${e.label}」の金額（今月分）`, e.amount);
-    if (v == null) return;
-    const n = numVal(v);
-    if (!n) { toast("金額を確認してください"); return; }
-    e.amount = n; save(); renderHome();
-  });
-  $$("#expList .expLabelBtn").forEach(b => b.onclick = () => {
-    const id = b.closest(".exp-item").dataset.id;
-    state.catPickerFor = state.catPickerFor === id ? null : id;
-    renderHome();
-  });
-  $$("#expList .consolidateToggle").forEach(b => b.onclick = () => {
-    const key = b.dataset.key;
-    state.consolidateOpen[key] = !state.consolidateOpen[key];
-    renderHome();
-  });
-  $$("#expList .catPick").forEach(b => b.onclick = () => {
-    const id = b.dataset.id, newCat = b.dataset.cat;
-    const e = m.expenses.find(x => x.id === id);
-    if (e.cat !== newCat) {
-      e.cat = newCat;
-      const kw = (e.label || "").trim().slice(0, 24);
-      if (kw.length >= 2 && !(DB.settings.rules || []).some(x => x.kw === kw)) {
-        DB.settings.rules = DB.settings.rules || [];
-        DB.settings.rules.unshift({ kw, cat: newCat });
-        DB.settings.rules = DB.settings.rules.slice(0, 200);
-        toast(`「${catById(newCat).name}」に変更しました（次回から自動判定します）`);
-      } else {
-        toast(`「${catById(newCat).name}」に変更しました`);
-      }
-    }
-    state.catPickerFor = null;
-    save(); renderHome();
-  });
-  $$("#expList .delExp").forEach(b => b.onclick = () => {
-    const id = b.closest(".exp-item").dataset.id;
-    const e = m.expenses.find(x => x.id === id);
-    if (e.recurringId) {
-      if (!confirm(`「${e.label}」は毎月の固定費です。今月の分だけ削除しますか？\n（来月以降は引き続き自動追加されます。完全に止めるには「固定費の管理」から削除してください）`)) return;
-      m.skipRec = m.skipRec || [];
-      if (!m.skipRec.includes(e.recurringId)) m.skipRec.push(e.recurringId);
-    } else {
-      if (!confirm(`「${e.label}」${yen(e.amount)} を削除しますか？`)) return;
-    }
-    m.expenses = m.expenses.filter(x => x.id !== id); save(); renderHome();
-  });
   /* wire recurring template management */
   $$("#recList .set-row").forEach(row => {
     const t = recTemplates().find(x => x.id === row.dataset.id);
-    row.querySelector(".recAmt").onclick = () => {
-      const v = prompt(`「${t.label}」の金額（来月以降の自動追加分）`, t.amount);
-      if (v == null) return;
-      const n = numVal(v);
-      if (!n) { toast("金額を確認してください"); return; }
-      t.amount = n; save(); renderHome();
+    row.querySelector(".recAmt").onchange = e => {
+      const n = numVal(e.target.value);
+      if (!n) { toast("金額を確認してください"); e.target.value = fmtIn(t.amount); return; }
+      t.amount = n; save(); e.target.value = fmtIn(n); toast(`「${t.label}」は来月以降 ${yen(n)} で追加されます`);
     };
     row.querySelector(".recDel").onclick = () => {
       if (!confirm(`固定費「${t.label}」を削除しますか？\n来月以降は自動追加されません（今月までに追加された分はそのまま残ります）`)) return;
       DB.settings.recurring = recTemplates().filter(x => x.id !== t.id);
-      save(); renderHome();
+      save(); render();
     };
   });
+}
+
+/* 支出一覧（検索の入力中にフォーカスが外れないよう、一覧部分だけを描き直す） */
+function renderExpList() {
+  const wrap = $("#xListWrap");
+  if (!wrap) return;
+  const ym = state.cur;
+  const m = DB.months[ym] || { expenses: [] };
+  const q = norm(state.search.trim()).replace(/[,，円¥￥]/g, "");
+  const match = e => !q || norm(e.label).includes(q) || String(Math.round(amtOf(e))).includes(q) || norm(catById(e.cat).name).includes(q);
+  const fc = state.filterCat && DB.settings.categories.some(c => c.id === state.filterCat) ? state.filterCat : null;
+  let html = "";
+  if (fc) {
+    const c = catById(fc);
+    html += `<div class="frow" style="margin-bottom:8px"><span class="filter-chip">${catIcon(c)} ${esc(c.name)}だけ表示中<button type="button" id="clearFilter" aria-label="絞り込みを解除">${svg("x", 14)}</button></span></div>`;
+  }
+
+  if (q && state.searchAll) {
+    const hits = [];
+    sortedYMs().reverse().forEach(y => (DB.months[y].expenses || []).forEach(e => { if (match(e) && (!fc || e.cat === fc)) hits.push({ y, e }); }));
+    hits.sort((a, b) => a.y === b.y ? b.e.day - a.e.day : cmpYM(b.y, a.y));
+    const sum = hits.filter(h => !isChargeExpense(h.e)).reduce((s, h) => s + amtOf(h.e), 0);
+    html += `<div class="frow" style="justify-content:space-between;margin-bottom:6px"><span class="note">全期間で <b>${hits.length}件</b> 見つかりました（合計 <b class="num">${yen(sum)}</b>）</span><button type="button" class="linkbtn" id="searchScope">この月だけで検索</button></div>`;
+    html += hits.length ? hits.slice(0, 300).map(h => expRowHtml(h.e, h.y, { showYm: true })).join("") : '<div class="empty">見つかりませんでした</div>';
+  } else {
+    let list = m.expenses.filter(e => match(e) && (!fc || e.cat === fc));
+    if (q) html += `<div class="frow" style="justify-content:space-between;margin-bottom:6px"><span class="note">${ymLabel(ym)}で <b>${list.length}件</b></span><button type="button" class="linkbtn" id="searchScope">全期間で検索 ›</button></div>`;
+    if (!list.length) {
+      html += m.expenses.length ? '<div class="empty">条件に合う支出がありません</div>' : '<div class="empty">まだ支出がありません。<br>「＋ 支出を追加」や「取込」から入力できます。</div>';
+    } else if (state.listMode === "date") {
+      const byDay = {};
+      list.forEach(e => (byDay[e.day] = byDay[e.day] || []).push(e));
+      const [yy, mm] = ym.split("-").map(Number);
+      html += Object.keys(byDay).map(Number).sort((a, b) => b - a).map(d => {
+        const items = byDay[d];
+        const daySum = items.filter(e => !isChargeExpense(e)).reduce((s, e) => s + amtOf(e), 0);
+        const wd = WEEK[new Date(yy, mm - 1, Math.min(d, daysInMonth(ym))).getDay()];
+        return `<div class="grp"><div class="grp-h"><span>${mm}月${d}日（${wd}）</span><span class="amt num">${yen(daySum)}</span></div>${items.map(e => expRowHtml(e, ym)).join("")}</div>`;
+      }).join("");
+    } else {
+      const byCat = {};
+      list.forEach(e => (byCat[e.cat] = byCat[e.cat] || []).push(e));
+      const groups = Object.entries(byCat).map(([cid, l]) => ({ cat: catById(cid), list: l, sum: l.reduce((s, e) => s + (isChargeExpense(e) ? 0 : amtOf(e)), 0) })).sort((a, b) => b.sum - a.sum);
+      html += groups.map(g2 => `<div class="grp">
+        <div class="grp-h"><span class="cdot" style="background:${g2.cat.color}"></span>${esc(g2.cat.name)}<span class="muted-t" style="font-weight:600">${g2.list.length}件</span><span class="amt num">${yen(g2.sum)}</span></div>
+        ${groupItemsHtml(g2.list, ym, g2.cat.id)}
+      </div>`).join("");
+    }
+  }
+  wrap.innerHTML = html;
+  if ($("#clearFilter")) $("#clearFilter").onclick = () => { state.filterCat = null; renderExpList(); };
+  if ($("#searchScope")) $("#searchScope").onclick = () => { state.searchAll = !state.searchAll; renderExpList(); };
+  $$(".xrow[data-cons]", wrap).forEach(b => b.onclick = () => { const k = b.dataset.cons; state.consolidateOpen[k] = !state.consolidateOpen[k]; renderExpList(); });
+  $$(".xrow[data-id]", wrap).forEach(b => b.onclick = () => openEditSheet(b.dataset.ym, b.dataset.id));
 }
 
 /* ---------- 似た項目（楽天キャッシュチャージ・コンビニ等）の集約表示 ---------- */
@@ -859,89 +1146,421 @@ const CONSOLIDATE_RULES = [
   { key: "charge", icon: "🔋", label: "楽天キャッシュチャージ", re: CHARGE_RE },
   { key: "conbini", icon: "🏪", label: "コンビニ", re: CONBINI_RE }
 ];
-function expItemHtml(e) {
-  return `<div class="exp-item" data-id="${e.id}">
-      <span class="d num">${e.day}日</span>
-      <button type="button" class="l expLabelBtn" title="タップでカテゴリを変更">${e.recurringId ? '<span class="pin" title="毎月の固定費">📌</span> ' : ""}${esc(e.label)}</button>
-      <button type="button" class="editAmt num" title="タップで金額を変更">${yen(e.amount)}</button>
-      <button type="button" class="iconb delExp" aria-label="削除">✕</button>
-    </div>
-    ${state.catPickerFor === e.id ? `<div class="catchips catPickRow">${DB.settings.categories.filter(c => c.id !== "legacy").map(c => `<button type="button" class="chip catPick ${c.id === e.cat ? "on" : ""}" data-id="${e.id}" data-cat="${c.id}"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</button>`).join("")}</div>` : ""}`;
+function expRowHtml(e, ym, opts) {
+  const c = catById(e.cat);
+  const charge = isChargeExpense(e);
+  return `<button type="button" class="xrow${charge ? " muted" : ""}" data-id="${esc(e.id)}" data-ym="${ym}">
+    <span class="xic" style="--c:${c.color}">${catIcon(c)}</span>
+    <span class="xmain"><span class="xl">${e.recurringId ? '<span class="pin" title="毎月の固定費">📌</span>' : ""}${esc(e.label)}</span>
+      <span class="xs">${opts && opts.showYm ? ymLabel(ym) : ""}${e.day}日 ・ ${esc(c.name)}${charge ? " ・ 合計に含めない" : ""}</span></span>
+    <span class="xa num">${yen(e.amount)}</span>
+  </button>`;
 }
-function expGroupItemsHtml(g2) {
-  let remaining = g2.list.slice().sort((a, b) => a.day - b.day);
-  let extraHtml = "";
+function groupItemsHtml(list, ym, catId) {
+  let remaining = list.slice().sort((a, b) => a.day - b.day);
+  let extra = "";
   CONSOLIDATE_RULES.forEach(rule => {
     const matched = remaining.filter(e => rule.re.test(e.label || ""));
     if (matched.length <= 1) return; // 1件以下ならまとめず通常表示のまま
     remaining = remaining.filter(e => !rule.re.test(e.label || ""));
     const sum = matched.reduce((s, e) => s + amtOf(e), 0);
-    const openKey = g2.cat.id + ":" + rule.key;
-    const open = !!state.consolidateOpen[openKey];
-    extraHtml += `<div class="exp-item" data-id="cons-${esc(openKey)}">
-      <span class="d num">・</span>
-      <button type="button" class="l consolidateToggle" data-key="${esc(openKey)}" title="タップで内訳を表示">${rule.icon} ${esc(rule.label)}（${matched.length}件） <span class="caret">${open ? "▾" : "▸"}</span></button>
-      <span class="editAmt num" style="cursor:default">${yen(sum)}</span>
-    </div>`;
-    if (open) {
-      extraHtml += `<div class="catPickRow">${matched.map(e => `<div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink2);padding:2px 0"><span>${e.day}日 ${esc(e.label)}</span><span class="num">${yen(e.amount)}</span></div>`).join("")}</div>`;
-    }
+    const key = catId + ":" + rule.key;
+    const open = !!state.consolidateOpen[key];
+    const isCharge = rule.key === "charge";
+    extra += `<button type="button" class="xrow${isCharge ? " muted" : ""}" data-cons="${esc(key)}">
+      <span class="xic" style="--c:#8b897f">${rule.icon}</span>
+      <span class="xmain"><span class="xl">${esc(rule.label)}（${matched.length}件）</span><span class="xs">${open ? "タップで閉じる" : "タップで内訳を表示"}${isCharge ? " ・ 合計に含めない" : ""}</span></span>
+      <span class="xa num">${yen(sum)}</span><span class="caret">${open ? "▼" : "▶"}</span>
+    </button>
+    ${open ? `<div class="cons-sub">${matched.map(e => expRowHtml(e, ym)).join("")}</div>` : ""}`;
   });
-  return remaining.map(expItemHtml).join("") + extraHtml;
+  return remaining.map(e => expRowHtml(e, ym)).join("") + extra;
 }
 
 function incDetailEditor(m, who) {
   if (!state.incOpen[who]) return "";
   const items = m.income[who + "Items"] || [];
   const isOther = who === "other";
-  const placeholder = isOther ? "項目名（例：拳のボーナス、児童手当）" : "項目名（例：給料、地域手当、所得税）";
+  const placeholder = isOther ? "項目名（例：ボーナス、児童手当）" : "項目名（例：給料、地域手当、所得税）";
   const emptyMsg = isOther
     ? "まだ明細がありません。ボーナス（6月・12月など）や児童手当・臨時収入をここで項目ごとに入力できます。"
-    : "まだ明細がありません。「取込→給与明細」の写真読み取りで自動入力されるほか、ここで手入力もできます。";
+    : "まだ明細がありません。「給与明細」の写真読み取りで自動入力されるほか、ここで手入力もできます。";
   return `<div class="inc-detail" data-who="${who}">
     ${items.map((it, i) => `<div class="idrow" data-i="${i}">
       <input class="idl" type="text" value="${esc(it.label)}" placeholder="${placeholder}">
       <input class="ida num" type="text" inputmode="numeric" value="${fmtIn(it.amount)}" placeholder="0">
-      <button type="button" class="iconb idDel" aria-label="削除">✕</button>
+      <button type="button" class="iconb idDel" aria-label="削除">${svg("x", 16)}</button>
     </div>`).join("")}
     ${items.length ? "" : `<div class="empty" style="padding:6px 0">${emptyMsg}</div>`}
     <div class="frow" style="margin-top:6px">
-      <button type="button" class="btn mini ghost idAdd">＋ 項目を追加</button>
-      <button type="button" class="btn mini ghost idCopy">📋 前回の内訳をコピー</button>
+      <button type="button" class="btn mini outline idAdd">＋ 項目を追加</button>
+      <button type="button" class="btn mini outline idCopy">📋 前回の内訳をコピー</button>
     </div>
   </div>`;
 }
 
-/* donut chart for current month */
+/* ============================================================ 資産 ============================================================ */
+function renderAssets() {
+  fitCharts();
+  const ym = state.cur;
+  const m = prepareMonth(ym);
+  const aTotal = assetTotal(m.assets);
+  const cash = assetTotal(m.assets.filter(a => a.type !== "invest"));
+  const inv = assetTotal(m.assets.filter(a => a.type === "invest"));
+  const invAssets = m.assets.filter(a => a.type === "invest");
+  const evalAssets = invAssets.filter(a => numVal(a.marketValue) > 0);
+  const evalSum = evalAssets.reduce((s, a) => s + numVal(a.marketValue), 0);
+  const evalBase = evalAssets.reduce((s, a) => s + numVal(a.amount), 0);
+  const prev = latestAssets(addMonths(ym, -1));
+  const prevTotal = prev ? assetTotal(prev.assets) : null;
+  const g = DB.settings.goal || {};
+
+  // 楽天キャッシュ残高の目安（参考値。誰が使ったかは分からないため2人分は合算・自動入力はしない）
+  const rakutenCashHint = (() => {
+    if (!prev) return null;
+    const pTotal = assetTotal(prev.assets.filter(a => (a.name || "").includes("楽天キャッシュ")));
+    const usage = m.expenses.filter(e => e.rakutenPay && !CHARGE_RE.test(e.label || "")).reduce((s, e) => s + amtOf(e), 0);
+    const charge = m.expenses.filter(e => e.rakutenPay && CHARGE_RE.test(e.label || "")).reduce((s, e) => s + amtOf(e), 0);
+    if (!usage && !charge) return null;
+    return { prevTotal: pTotal, usage, charge, estimate: pTotal - usage + charge };
+  })();
+
+  // 直近12ヶ月の資産推移
+  const trend = sortedYMs().filter(y => cmpYM(y, ym) <= 0).slice(-12)
+    .map(y => ({ ym: y, v: DB.months[y].assets && DB.months[y].assets.length ? assetTotal(DB.months[y].assets) : null })).filter(p => p.v != null);
+
+  $("#view").innerHTML = `
+  <div class="cols2">
+    <div class="stack">
+      <div class="card">
+        <div class="card-h"><h2><span class="em">🏦</span>${monthNameOf(ym)}末の資産合計</h2>${state.carriedYM === ym ? '<span class="sp"><span class="badge gray">前月からコピー</span></span>' : ""}</div>
+        <div class="frow" style="align-items:baseline;gap:12px"><div class="big-num num" style="font-size:32px">${yen(aTotal)}</div>${prevTotal != null ? deltaChip(aTotal, prevTotal, true) : ""}</div>
+        ${aTotal > 0 ? `<div class="split-bar"><i style="width:${cash / aTotal * 100}%;background:var(--asset)"></i><i style="width:${inv / aTotal * 100}%;background:var(--asset2)"></i></div>
+        <div class="legend-row num"><span><span class="cdot" style="background:var(--asset)"></span>貯金 <b>${yen(cash)}</b></span><span><span class="cdot" style="background:var(--asset2)"></span>投資（元本） <b>${yen(inv)}</b></span></div>` : ""}
+        ${evalAssets.length ? `<div class="stat-grid" style="margin-top:14px">
+          <div class="stat"><div class="sl">投資の評価額</div><div class="sv num">${yen(evalSum)}</div><div class="ss">${evalAssets.length}口座の合計</div></div>
+          <div class="stat"><div class="sl">含み損益</div><div class="sv num ${evalSum - evalBase >= 0 ? "pos" : "neg"}">${evalSum - evalBase >= 0 ? "+" : ""}${yenS(evalSum - evalBase)}</div><div class="ss">${evalBase ? ((evalSum - evalBase) / evalBase * 100 >= 0 ? "+" : "") + ((evalSum - evalBase) / evalBase * 100).toFixed(1) + "%" : ""}</div></div>
+        </div><div class="note" style="margin-top:6px">資産合計には評価額ではなく<b>投資した金額（元本）</b>を計上しています。</div>` : ""}
+      </div>
+      <div class="card">
+        <div class="card-h"><h2><span class="em">🎯</span>目標</h2><span class="sp"><button type="button" class="linkbtn" data-go="settings">編集 ›</button></span></div>
+        ${goalBlockHtml(g, aTotal, ym)}
+      </div>
+      ${trend.length >= 2 ? `<div class="card"><div class="card-h"><h2><span class="em">📈</span>資産の推移</h2><span class="sp"><button type="button" class="linkbtn" data-go="analysis">分析を見る ›</button></span></div><div class="chart">${areaChart(trend)}</div></div>` : ""}
+    </div>
+    <div class="card">
+      <div class="card-h"><h2><span class="em">✏️</span>口座ごとの残高（月末）</h2></div>
+      <div id="assetRows">
+        ${m.assets.map((a, i) => `
+        <div class="as-item" data-id="${a.id}">
+          <div class="reorder">
+            <button type="button" class="iconb moveUp" aria-label="上へ" ${i === 0 ? "disabled" : ""}>▲</button>
+            <button type="button" class="iconb moveDown" aria-label="下へ" ${i === m.assets.length - 1 ? "disabled" : ""}>▼</button>
+          </div>
+          <input class="nm" type="text" value="${esc(a.name)}" placeholder="口座名（例：〇〇銀行）">
+          <div class="as-right">
+            <button type="button" class="typ ${a.type === "invest" ? "inv" : ""}" title="タップで貯金／投資を切り替え">${a.type === "invest" ? "投資" : "貯金"}</button>
+            <button type="button" class="iconb del" aria-label="削除">${svg("x", 16)}</button>
+          </div>
+          <div class="as-amts">
+            ${a.type === "invest" ? `<div class="field"><label>投資した金額（元本）</label>` : ""}<div class="yen-input"><input class="am num" type="text" inputmode="numeric" value="${fmtIn(a.amount)}" placeholder="0" aria-label="${a.type === "invest" ? "投資した金額" : "残高"}"></div>${a.type === "invest" ? "</div>" : ""}
+            ${a.type === "invest" ? `
+            <div class="field"><label>評価額（時価）</label><div class="yen-input"><input class="ev num" type="text" inputmode="numeric" value="${fmtIn(a.marketValue)}" placeholder="未入力" aria-label="評価額（時価）"></div></div>
+            ${(numVal(a.marketValue) && numVal(a.amount)) ? (() => {
+              const gain = numVal(a.marketValue) - numVal(a.amount);
+              const pc = gain / numVal(a.amount) * 100;
+              return `<span class="invGain ${gain >= 0 ? "pos" : "neg"} num">${(gain >= 0 ? "+" : "") + pc.toFixed(1)}%（${yenS(gain)}）</span>`;
+            })() : '<span class="note">評価額を入れると増減率を表示します</span>'}` : ""}
+          </div>
+        </div>`).join("")}
+      </div>
+      ${rakutenCashHint ? `<div class="hint" style="margin:12px 0 0">💡 楽天キャッシュ残高の目安：先月合計 ${yen(rakutenCashHint.prevTotal)} − 今月の利用 ${yen(rakutenCashHint.usage)}${rakutenCashHint.charge ? " ＋ チャージ " + yen(rakutenCashHint.charge) : ""} ＝ <b class="num">${yen(rakutenCashHint.estimate)}</b><br><span class="note">参考値です。実際の金額は楽天アプリで確認して、上の欄に入力してください。</span></div>` : ""}
+      <button type="button" class="btn mini outline" id="addAsset" style="margin-top:12px">＋ 口座を追加</button>
+    </div>
+  </div>`;
+
+  wireCommon($("#view"));
+  $$("#assetRows .as-item").forEach((row, idx) => {
+    const a = m.assets.find(x => x.id === row.dataset.id);
+    row.querySelector(".nm").onchange = e => { a.name = e.target.value; save(); };
+    row.querySelector(".am").onchange = e => { a.amount = numVal(e.target.value); save(); render(); };
+    const ev = row.querySelector(".ev");
+    if (ev) ev.onchange = e => { a.marketValue = numVal(e.target.value); save(); render(); };
+    row.querySelector(".typ").onclick = () => { a.type = a.type === "invest" ? "cash" : "invest"; save(); render(); };
+    row.querySelector(".del").onclick = () => {
+      if (!confirm(`「${a.name || "この口座"}」を${ymLabel(ym)}の一覧から削除しますか？`)) return;
+      m.assets = m.assets.filter(x => x.id !== a.id); save(); render();
+    };
+    const up = row.querySelector(".moveUp"), down = row.querySelector(".moveDown");
+    if (up) up.onclick = () => { if (idx > 0) { const t = m.assets[idx - 1]; m.assets[idx - 1] = m.assets[idx]; m.assets[idx] = t; save(); render(); } };
+    if (down) down.onclick = () => { if (idx < m.assets.length - 1) { const t = m.assets[idx + 1]; m.assets[idx + 1] = m.assets[idx]; m.assets[idx] = t; save(); render(); } };
+  });
+  $("#addAsset").onclick = () => {
+    m.assets.push({ id: uid(), name: "", type: "cash", amount: 0 }); save(); render();
+    const rows = $$("#assetRows .nm"); if (rows.length) rows[rows.length - 1].focus();
+  };
+}
+
+/* donut chart */
 function donutHtml(groups, total) {
   if (!total) return "";
-  const top = groups.slice(0, 8);
-  const rest = groups.slice(8);
+  const top = groups.slice(0, 9);
+  const rest = groups.slice(9);
   const wedges = top.map(g => ({ name: g.cat.name, color: g.cat.color, v: g.sum }));
   if (rest.length) wedges.push({ name: "その他", color: "#898781", v: rest.reduce((s, g) => s + g.sum, 0) });
-  const R = 62, r = 40, cx = 75, cy = 75;
+  const R = 70, r = 48, cx = 80, cy = 80;
   let a0 = -Math.PI / 2, paths = "";
   wedges.forEach(w => {
     const frac = w.v / total;
-    let a1 = a0 + frac * Math.PI * 2;
-    const gapA = Math.min(0.03, (a1 - a0) * 0.15); // ~2px spacer
+    const a1 = a0 + frac * Math.PI * 2;
+    const gapA = Math.min(0.025, (a1 - a0) * 0.15);
     const s = a0 + gapA / 2, e2 = a1 - gapA / 2;
     if (e2 > s) {
-      const large = (e2 - s) > Math.PI ? 1 : 0;
       const p = (ang, rad) => (cx + rad * Math.cos(ang)).toFixed(2) + " " + (cy + rad * Math.sin(ang)).toFixed(2);
-      paths += `<path d="M ${p(s, R)} A ${R} ${R} 0 ${large} 1 ${p(e2, R)} L ${p(e2, r)} A ${r} ${r} 0 ${large} 0 ${p(s, r)} Z" fill="${w.color}"><title>${esc(w.name)} ${yen(w.v)}</title></path>`;
+      if (frac > 0.9995) {
+        paths += `<circle cx="${cx}" cy="${cy}" r="${(R + r) / 2}" fill="none" stroke="${w.color}" stroke-width="${R - r}"><title>${esc(w.name)} ${yen(w.v)}</title></circle>`;
+      } else {
+        const large = (e2 - s) > Math.PI ? 1 : 0;
+        paths += `<path d="M ${p(s, R)} A ${R} ${R} 0 ${large} 1 ${p(e2, R)} L ${p(e2, r)} A ${r} ${r} 0 ${large} 0 ${p(s, r)} Z" fill="${w.color}"><title>${esc(w.name)} ${yen(w.v)}</title></path>`;
+      }
     }
     a0 = a1;
   });
-  return `<div class="donut-wrap" style="margin:16px 0 6px">
-    <svg viewBox="0 0 150 150" width="150" height="150" role="img" aria-label="カテゴリ別支出の内訳">
+  return `<div class="donut-wrap">
+    <svg viewBox="0 0 160 160" width="176" height="176" role="img" aria-label="カテゴリ別支出の内訳">
       ${paths}
-      <text x="75" y="70" text-anchor="middle" style="font-size:10px;fill:var(--muted)">支出合計</text>
-      <text x="75" y="86" text-anchor="middle" style="font-size:13px;font-weight:700;fill:var(--ink)" class="num">${yen(total)}</text>
+      <text x="80" y="74" text-anchor="middle" style="font-size:10px;font-weight:700;fill:var(--muted)">支出合計</text>
+      <text x="80" y="93" text-anchor="middle" style="font-size:15px;font-weight:800;fill:var(--ink)" class="num">${yen(total)}</text>
     </svg>
-    <div class="legend">${wedges.map(w => `<div class="leg-row"><span class="dot" style="background:${w.color}"></span><span class="nm">${esc(w.name)}</span><span class="pc num">${(w.v / total * 100).toFixed(0)}%</span><span class="am num">${yen(w.v)}</span></div>`).join("")}</div>
   </div>`;
 }
+
+/* ============================================================ 入力シート ============================================================ */
+function openSheet(title, bodyHtml, onMount) {
+  closeSheet();
+  const wrap = document.createElement("div");
+  wrap.className = "sheet"; wrap.id = "sheet";
+  wrap.innerHTML = `<div class="sheet-bg"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="sheet-h"><b>${esc(title)}</b><button type="button" class="iconb sheet-x" aria-label="閉じる">${svg("x", 22)}</button></div>
+      <div class="sheet-body">${bodyHtml}</div>
+    </div>`;
+  document.body.appendChild(wrap);
+  document.body.classList.add("noscroll");
+  $(".sheet-bg", wrap).onclick = closeSheet;
+  $(".sheet-x", wrap).onclick = closeSheet;
+  if (onMount) onMount($(".sheet-panel", wrap));
+  requestAnimationFrame(() => wrap.classList.add("open"));
+}
+function closeSheet() {
+  const s = $("#sheet");
+  if (!s) return;
+  s.remove();
+  document.body.classList.remove("noscroll");
+}
+
+function catGridHtml(id, selected) {
+  return `<div class="catgrid" id="${id}">${userCats().map(c =>
+    `<button type="button" class="catb${c.id === selected ? " on" : ""}" data-cat="${c.id}" style="--c:${c.color}"><span class="ce">${catIcon(c)}</span>${esc(c.name)}</button>`).join("")}</div>`;
+}
+/* 金額欄：入力しながらカンマ区切りに整形 */
+function wireAmountInput(inp) {
+  inp.addEventListener("input", () => {
+    const n = numVal(inp.value.replace(/[^\d]/g, ""));
+    inp.value = n ? n.toLocaleString("ja-JP") : "";
+  });
+}
+/* よく使う内容（過去6ヶ月）と、その内容で前回選んだカテゴリ */
+function labelHistory() {
+  const freq = new Map(), lastCat = new Map();
+  sortedYMs().slice(-6).forEach(y => (DB.months[y].expenses || []).forEach(e => {
+    const l = (e.label || "").trim();
+    if (!l || e.cat === "legacy" || isChargeExpense(e)) return;
+    freq.set(l, (freq.get(l) || 0) + 1);
+    lastCat.set(l, e.cat);
+  }));
+  return { labels: [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 60).map(x => x[0]), lastCat };
+}
+function learnRule(label, cat) {
+  const kw = (label || "").trim().slice(0, 24);
+  if (kw.length < 2 || (DB.settings.rules || []).some(x => x.kw === kw)) return false;
+  DB.settings.rules = DB.settings.rules || [];
+  DB.settings.rules.unshift({ kw, cat });
+  DB.settings.rules = DB.settings.rules.slice(0, 200);
+  return true;
+}
+
+function openAddSheet(preset) {
+  preset = preset || {};
+  const tYM = todayYM();
+  const baseYM = state.cur;
+  const defDate = baseYM === tYM ? dateStr(baseYM, new Date().getDate()) : dateStr(baseYM, cmpYM(baseYM, tYM) < 0 ? daysInMonth(baseYM) : 1);
+  const hist = labelHistory();
+  let selCat = preset.cat || null, manualCat = !!preset.cat;
+
+  openSheet("支出を追加", `
+    <form id="addForm" class="sheet-body" autocomplete="off">
+      <div class="amt-big"><span class="ym">¥</span><input id="aAmt" type="text" inputmode="numeric" placeholder="0" aria-label="金額"><span class="yu">円</span></div>
+      <div class="field"><label for="aLabel">内容（店名など）</label>
+        <input id="aLabel" type="text" list="aLabelList" placeholder="例：スーパー、ガソリン、病院">
+        <datalist id="aLabelList">${hist.labels.map(l => `<option value="${esc(l)}">`).join("")}</datalist></div>
+      <div class="field"><span class="flabel">カテゴリ <span class="note" id="aGuessNote" style="font-weight:600"></span></span>${catGridHtml("aCats", selCat)}</div>
+      <div class="field"><label for="aDate">日付</label><input id="aDate" type="date" value="${defDate}"></div>
+      <label class="check"><input type="checkbox" id="eFixed">📌 毎月の固定費として登録する</label>
+      <div class="sub-opts" id="eFixedOpts" hidden>
+        <label class="check"><input type="checkbox" id="eFixedForward" checked>来月以降も毎月自動で追加する</label>
+        <label class="check"><input type="checkbox" id="eFixedBackfill">過去の月にもさかのぼって追加する</label>
+        <div class="field" id="eFixedBackfillFrom" hidden style="padding-left:28px"><label>いつから追加する？</label><input type="month" id="eFixedFrom" value="${addMonths(baseYM, -1)}"></div>
+      </div>
+      <div class="sheet-actions">
+        <button type="button" class="btn ghost" id="aMore">追加して続ける</button>
+        <button type="submit" class="btn">追加する</button>
+      </div>
+      <div class="imp-shortcuts">明細から自動で取り込む：
+        <button type="button" class="chip" data-imp="csv">💳 楽天カード</button>
+        <button type="button" class="chip" data-imp="pay">📩 楽天ペイ</button>
+        <button type="button" class="chip" data-imp="payslip">📷 給与明細</button>
+      </div>
+    </form>`, panel => {
+    const amt = $("#aAmt", panel), label = $("#aLabel", panel);
+    wireAmountInput(amt);
+    if (preset.amount) amt.value = fmtIn(preset.amount);
+    if (preset.label) label.value = preset.label;
+    const paint = guess => {
+      $$("#aCats .catb", panel).forEach(b => { b.classList.toggle("on", b.dataset.cat === selCat); b.classList.toggle("guess", !selCat && b.dataset.cat === guess); });
+      $("#aGuessNote", panel).textContent = !manualCat && selCat ? "（自動で選びました）" : "";
+    };
+    const autoGuess = () => {
+      if (manualCat) return;
+      const l = label.value.trim();
+      selCat = (l && (hist.lastCat.get(l) || guessCat(l))) || null;
+      paint();
+    };
+    label.addEventListener("input", autoGuess);
+    $$("#aCats .catb", panel).forEach(b => b.onclick = () => { selCat = b.dataset.cat; manualCat = true; paint(); });
+    $("#eFixed", panel).onchange = e => { $("#eFixedOpts", panel).hidden = !e.target.checked; };
+    $("#eFixedBackfill", panel).onchange = e => { $("#eFixedBackfillFrom", panel).hidden = !e.target.checked; };
+    wireCommon(panel);
+
+    const submit = keepOpen => {
+      const amount = numVal(amt.value);
+      if (!amount) { toast("金額を入力してください"); amt.focus(); return; }
+      const dv = $("#aDate", panel).value || defDate;
+      const ym = dv.slice(0, 7), day = Number(dv.slice(8, 10)) || 1;
+      const lbl = label.value.trim();
+      const cat = selCat || guessCat(lbl) || "other";
+      const entry = { id: uid(), day, label: lbl || catById(cat).name, amount, cat };
+      const added = [{ ym, id: entry.id }];
+      let recId = null, msg = `${catById(cat).name} ${yen(amount)} を追加しました`;
+      if ($("#eFixed", panel).checked) {
+        const forward = $("#eFixedForward", panel).checked;
+        const backfill = $("#eFixedBackfill", panel).checked;
+        const fromYm = backfill ? ($("#eFixedFrom", panel).value || ym) : ym;
+        if (backfill && cmpYM(fromYm, ym) > 0) { toast("開始月は日付の月より前（または同じ月）にしてください"); return; }
+        if (forward) {
+          const t = { id: uid(), label: entry.label, amount, cat, day, since: backfill ? fromYm : ym };
+          recTemplates().push(t);
+          recId = t.id;
+          entry.recurringId = recId;
+        }
+        if (backfill) {
+          let p = fromYm;
+          while (cmpYM(p, ym) < 0) {
+            const pm = monthOf(p, true);
+            const dup = recId ? pm.expenses.some(x => x.recurringId === recId) : false;
+            if (!dup) { const x = { id: uid(), day, label: entry.label, amount, cat, ...(recId ? { recurringId: recId } : {}) }; pm.expenses.push(x); added.push({ ym: p, id: x.id }); }
+            p = addMonths(p, 1);
+          }
+        }
+        msg = (forward ? "固定費として登録しました（来月以降も自動で追加）" : "支出を追加しました") + (backfill ? "。過去の月にも追加しました" : "");
+      }
+      monthOf(ym, true).expenses.push(entry);
+      if (manualCat && lbl && guessCat(lbl) !== cat && hist.lastCat.get(lbl) !== cat) learnRule(lbl, cat);
+      save();
+      const undo = () => {
+        added.forEach(({ ym: y, id }) => { const mm = DB.months[y]; if (mm) mm.expenses = mm.expenses.filter(x => x.id !== id); });
+        if (recId) DB.settings.recurring = recTemplates().filter(x => x.id !== recId);
+        save(); render(); toast("取り消しました");
+      };
+      if (ym !== state.cur && !keepOpen) state.cur = ym;
+      render();
+      toast(msg, { undo });
+      if (keepOpen) {
+        amt.value = ""; label.value = ""; selCat = null; manualCat = false; paint();
+        $("#eFixed", panel).checked = false; $("#eFixedOpts", panel).hidden = true;
+        amt.focus();
+      } else closeSheet();
+    };
+    $("#addForm", panel).onsubmit = e => { e.preventDefault(); submit(false); };
+    $("#aMore", panel).onclick = () => submit(true);
+    amt.focus();
+  });
+}
+
+function openEditSheet(ym, id) {
+  const m0 = DB.months[ym];
+  const e0 = m0 && m0.expenses.find(x => x.id === id);
+  if (!e0) { toast("この支出が見つかりませんでした（他の端末で変更された可能性があります）"); render(); return; }
+  const isRec = !!e0.recurringId;
+  let selCat = e0.cat;
+  openSheet("支出を編集", `
+    <form id="edForm" class="sheet-body" autocomplete="off">
+      <div class="amt-big"><span class="ym">¥</span><input id="edAmt" type="text" inputmode="numeric" value="${fmtIn(e0.amount)}" aria-label="金額"><span class="yu">円</span></div>
+      <div class="field"><label for="edLabel">内容</label><input id="edLabel" type="text" value="${esc(e0.label)}"></div>
+      <div class="field"><span class="flabel">カテゴリ</span>${catGridHtml("edCats", selCat)}</div>
+      <div class="field"><label for="edDate">日付</label><input id="edDate" type="date" value="${dateStr(ym, e0.day)}" ${isRec ? `min="${ym}-01" max="${dateStr(ym, 31)}"` : ""}></div>
+      ${isRec ? '<div class="hint" style="margin:0">📌 毎月の固定費から自動で追加された項目です。ここで変えた金額は<b>この月だけ</b>に反映されます（来月以降の金額は「収支」画面下の「毎月の固定費」から変更できます）。</div>' : ""}
+      ${isChargeExpense(e0) ? '<div class="hint" style="margin:0">🔋 楽天キャッシュのチャージは、使った時点で別の支出として記録されるため<b>支出の合計には含めていません</b>（一覧には表示されます）。</div>' : ""}
+      <div class="sheet-actions">
+        <button type="button" class="btn dangr" id="edDel">削除</button>
+        <button type="submit" class="btn">保存する</button>
+      </div>
+    </form>`, panel => {
+    wireAmountInput($("#edAmt", panel));
+    $$("#edCats .catb", panel).forEach(b => b.onclick = () => { selCat = b.dataset.cat; $$("#edCats .catb", panel).forEach(x => x.classList.toggle("on", x === b)); });
+    const fresh = () => { const mm = DB.months[ym]; return mm ? mm.expenses.find(x => x.id === id) : null; };
+    $("#edForm", panel).onsubmit = ev => {
+      ev.preventDefault();
+      const e = fresh();
+      if (!e) { closeSheet(); toast("この支出は他の端末で変更されたため、保存できませんでした"); render(); return; }
+      const amount = numVal($("#edAmt", panel).value);
+      if (!amount) { toast("金額を入力してください"); return; }
+      const lbl = $("#edLabel", panel).value.trim() || e.label;
+      const dv = $("#edDate", panel).value || dateStr(ym, e.day);
+      const newYM = dv.slice(0, 7), newDay = Number(dv.slice(8, 10)) || e.day;
+      let learned = false;
+      if (selCat !== e.cat && selCat) learned = learnRule(lbl, selCat);
+      Object.assign(e, { amount, label: lbl, cat: selCat || e.cat, day: newDay });
+      if (newYM !== ym && !isRec) {
+        DB.months[ym].expenses = DB.months[ym].expenses.filter(x => x.id !== id);
+        monthOf(newYM, true).expenses.push(e);
+      }
+      save(); closeSheet(); render();
+      toast(learned ? `保存しました（「${catById(selCat).name}」を次回から自動で選びます）` : (newYM !== ym && !isRec ? `${ymLabel(newYM)}に移動しました` : "保存しました"));
+    };
+    $("#edDel", panel).onclick = () => {
+      const e = fresh();
+      if (!e) { closeSheet(); render(); return; }
+      const mm = DB.months[ym];
+      if (e.recurringId) {
+        if (!confirm(`「${e.label}」は毎月の固定費です。この月の分だけ削除しますか？\n（来月以降は引き続き自動で追加されます。完全に止めるには「毎月の固定費」から削除してください）`)) return;
+        mm.skipRec = mm.skipRec || [];
+        if (!mm.skipRec.includes(e.recurringId)) mm.skipRec.push(e.recurringId);
+      }
+      const idx = mm.expenses.findIndex(x => x.id === id);
+      mm.expenses.splice(idx, 1);
+      save(); closeSheet(); render();
+      toast(`「${e.label}」を削除しました`, { undo: () => {
+        const m2 = monthOf(ym, true);
+        if (m2.expenses.some(x => x.id === e.id)) return;
+        m2.expenses.splice(Math.min(idx, m2.expenses.length), 0, e);
+        if (e.recurringId && m2.skipRec) m2.skipRec = m2.skipRec.filter(r => r !== e.recurringId);
+        save(); render(); toast("元に戻しました");
+      } });
+    };
+  });
+}
+
 
 /* ---------- categorize ---------- */
 const norm = s => String(s || "").normalize("NFKC").toUpperCase();
@@ -1230,6 +1849,14 @@ const FB_CONFIG_KEY = "kakeibo-firebase-config";
 const FB_SDK_VER = "10.14.1";
 let fbMods = null, fbApp = null, fbAuth = null, fbDb = null, fbUser = null, fbUnsub = null;
 let fbSyncing = false, fbPushTimer = null, fbInitPromise = null;
+/* ヘッダーの同期バッジ用：ログイン状態の確定・最後のエラー・最後に同期できた時刻 */
+let fbAuthReady = false, fbLastError = null, fbLastOkAt = 0, fbErrorToasted = false;
+function fbMarkOk() { fbLastError = null; fbErrorToasted = false; fbLastOkAt = Date.now(); updateSyncBadge(); }
+function fbMarkError(e) {
+  fbLastError = e || new Error("unknown");
+  updateSyncBadge();
+  if (!fbErrorToasted) { fbErrorToasted = true; toast("クラウドへの同期に失敗しました。通信環境を確認してください（この端末には保存されています）"); }
+}
 
 function loadFirebaseConfig() {
   if (EMBEDDED_FIREBASE_CONFIG && EMBEDDED_FIREBASE_CONFIG.apiKey) return EMBEDDED_FIREBASE_CONFIG;
@@ -1288,9 +1915,11 @@ function fbInit() {
       fbDb = fsMod.getFirestore(fbApp);
       authMod.onAuthStateChanged(fbAuth, user => {
         fbUser = user;
+        fbAuthReady = true;
         if (user) startFbSync(); else stopFbSync();
         /* ホームの同期バナー・設定画面の状態表示をログイン状態に合わせて更新する */
         if (state.view === "settings" || state.view === "home") render();
+        updateSyncBadge();
       });
       return true;
     } catch (e) {
@@ -1340,16 +1969,18 @@ function startFbSync() {
     else if (localW > 0 && remoteW === 0) pushToCloud(true);       // クラウドが空：この端末のデータで復旧
     else if (remote && remoteUpdated >= localUpdated) applyRemoteDB(remote);
     else pushToCloud(true);
+    fbMarkOk();
     fbUnsub = fsMod.onSnapshot(ref, snap2 => {
       if (!snap2.exists()) return;
+      if (!snap2.metadata.hasPendingWrites) fbMarkOk();
       const data = snap2.data();
       if ((data.updatedAt || 0) <= (DB.updatedAt || 0)) return;
       if (dbWeight(data) === 0 && dbWeight(DB) > 0) return;        // 空データでの上書きは受け入れない
       applyRemoteDB(data);
-    });
-  }).catch(e => { console.error("Firestore sync start failed:", e); toast("同期の開始に失敗しました（Firestoreの設定・ルールを確認してください）"); fbSyncing = false; });
+    }, e => { console.error("Firestore listen failed:", e); fbMarkError(e); });
+  }).catch(e => { console.error("Firestore sync start failed:", e); toast("同期の開始に失敗しました（Firestoreの設定・ルールを確認してください）"); fbSyncing = false; fbLastError = e; updateSyncBadge(); });
 }
-function stopFbSync() { if (fbUnsub) { fbUnsub(); fbUnsub = null; } fbSyncing = false; }
+function stopFbSync() { if (fbUnsub) { fbUnsub(); fbUnsub = null; } fbSyncing = false; updateSyncBadge(); }
 function applyRemoteDB(data) {
   /* 取り込みでデータが減る場合は、直前の状態を復元用に退避しておく */
   try {
@@ -1365,32 +1996,33 @@ function applyRemoteDB(data) {
 function pushToCloud(immediate) {
   if (!fbUser || !fbDb || !fbMods) return;
   clearTimeout(fbPushTimer);
-  const doPush = () => { fbMods.fsMod.setDoc(fbMods.fsMod.doc(fbDb, "families", "main"), DB).catch(e => console.error("sync push failed:", e)); };
+  const doPush = () => { fbMods.fsMod.setDoc(fbMods.fsMod.doc(fbDb, "families", "main"), DB).then(fbMarkOk).catch(e => { console.error("sync push failed:", e); fbMarkError(e); }); };
   if (immediate) doPush(); else fbPushTimer = setTimeout(doPush, 800);
 }
 
 /* ============================================================ IMPORT ============================================================ */
 function renderImport() {
   const tabs = [
-    { id: "csv", label: "楽天カード明細" },
-    { id: "pay", label: "楽天ペイ メール" },
-    { id: "payslip", label: "給与明細" }
+    { id: "csv", label: "楽天カード", ic: "💳" },
+    { id: "pay", label: "楽天ペイ", ic: "📩" },
+    { id: "payslip", label: "給与明細", ic: "📷" }
   ];
   const t = state.impTab;
   let body = "";
   if (t === "csv") body = `
-    ${inArtifact ? '<div class="hint" style="background:var(--danger-soft);color:var(--minus)">⚠️ Claude内のプレビューではPDF読み取りは動作しません。GitHub Pagesで公開したURLから開いてください（CSVファイルやテキスト貼り付けはここでも使えます）。</div>' : ""}
-    <div class="hint"><b>楽天e-NAVI → ご利用明細 → CSVで保存</b> したファイル、または<b>楽天カードアプリでダウンロードしたPDF明細</b>を選ぶか、明細表をコピーして貼り付けてください。日付・店名・金額を自動で読み取り、カテゴリを自動判定します。PDFに文字情報がない（画像的に作られている）場合は、Gemini APIキーが設定されていれば自動でAI画像認識に切り替えます。</div>
-    <div class="frow" style="margin-bottom:10px">
-      <input type="file" id="csvFile" accept=".csv,.txt,.pdf" style="font-size:13px">
-      <span id="csvFileStatus" class="note"></span>
-    </div>
-    <textarea id="impText" placeholder="またはここにCSV・明細のテキストを貼り付け&#10;例：2026/07/01,楽天ペイ*セブン-イレブン,646"></textarea>
-    <div class="note" style="margin-top:6px">PDFの場合、読み取った内容がうまく明細として認識されないときは、上のテキストを確認・修正してから「読み取る」を押してください。うまくいかない場合は、上のテキストをコピーしてClaudeに貼り付けていただければ調整します。</div>
-    <div style="margin-top:10px"><button class="btn" id="parseBtn">読み取る</button></div>`;
+    ${inArtifact ? '<div class="hint err">⚠️ Claude内のプレビューではPDF読み取りは動作しません。GitHub Pagesで公開したURLから開いてください（CSVファイルやテキスト貼り付けはここでも使えます）。</div>' : ""}
+    <label class="filepick"><span class="fi">💳</span>明細ファイルを選ぶ（PDF・CSV）<small>楽天カードアプリのPDF明細、または楽天e-NAVIの「CSVで保存」ファイル</small><input type="file" id="csvFile" accept=".csv,.txt,.pdf"></label>
+    <div id="csvFileStatus" class="note" style="margin:8px 2px 0"></div>
+    <div class="note" style="margin:8px 2px 0">日付・店名・金額を読み取り、カテゴリも自動で判定します。文字情報のないPDFは、Gemini APIキーが設定されていればAIの画像認識で読み取ります。</div>
+    <details class="more" id="pasteBox" style="margin-top:12px">
+      <summary>✍️ 明細のテキストを貼り付けて読み取る</summary>
+      <textarea id="impText" style="margin-top:8px" placeholder="CSV・明細のテキストを貼り付け&#10;例：2026/07/01,楽天ペイ*セブン-イレブン,646"></textarea>
+      <div class="note" style="margin-top:6px">PDFの内容がうまく明細として認識されないときは、ここに表示されたテキストを確認・修正してから「読み取る」を押してください。</div>
+      <div style="margin-top:10px"><button type="button" class="btn" id="parseBtn">読み取る</button></div>
+    </details>`;
   if (t === "pay") body = `
-    ${inArtifact ? '<div class="hint" style="background:var(--danger-soft);color:var(--minus)">⚠️ Claude内のプレビューではGmail連携は動作しません。GitHub Pagesで公開したURLから開いてください。</div>' : ""}
-    <div class="hint">🔗 <b>Gmailに接続すると、楽天カード・楽天ペイの利用通知メールを自動検索して取り込めます</b>。初回はGoogleのログイン画面が開き、読み取り許可を求められます（設定画面での事前登録が必要です）。</div>
+    ${inArtifact ? '<div class="hint err">⚠️ Claude内のプレビューではGmail連携は動作しません。GitHub Pagesで公開したURLから開いてください。</div>' : ""}
+    <div class="hint">📩 <b>Gmailに届いた楽天ペイの決済通知メールを自動で探して取り込みます</b>。初回はGoogleのログイン画面が開き、読み取りの許可を求められます（設定画面でのクライアントID登録が必要です）。</div>
     <div class="frow" style="margin-bottom:14px;align-items:flex-end">
       <div class="field"><label>取得する期間</label>
         <select id="gmRange">
@@ -1402,7 +2034,7 @@ function renderImport() {
         </select>
       </div>
       <div class="field" id="gmMonthField" style="display:none"><label>対象の月</label><input type="month" id="gmMonth" value="${state.cur}"></div>
-      <button class="btn" id="gmFetch">${gmailConnected() ? "📩 Gmailから取得する" : "🔌 Gmailに接続して取得"}</button>
+      <button type="button" class="btn" id="gmFetch">${gmailConnected() ? "📩 Gmailから取得する" : "🔌 Gmailに接続して取得"}</button>
       <span id="gmStatus" class="note"></span>
     </div>
     ${state.gmailDebug && state.gmailDebug.length ? `
@@ -1412,34 +2044,33 @@ function renderImport() {
       <textarea readonly style="min-height:180px;font-size:11px" onclick="this.select()">${esc(state.gmailDebug.map((b, i) =>
         `===== メール${i + 1}${b.sample ? `（${b.sample.ym.replace("-", "/")}/${b.sample.day} ¥${b.sample.amount.toLocaleString("ja-JP")}）` : ""}【テキスト版】=====\n${b.plain || "(なし)"}\n\n===== メール${i + 1}【HTML版から抽出】=====\n${b.html || "(なし)"}`).join("\n\n"))}</textarea>
     </details>` : ""}
-    <div style="border-top:1px solid var(--line);margin:14px 0"></div>
-    <div class="hint">または、メール本文をコピーして貼り付けてください。<b>複数のメールをまとめて貼り付けてもOK</b>です（自動で分割します）。</div>
-    <textarea id="impText" placeholder="メール本文を貼り付け&#10;ご利用日時：2026/07/15 12:34&#10;ご利用店舗：セブン－イレブン&#10;決済総額：¥646"></textarea>
-    <div style="margin-top:10px"><button class="btn ghost" id="parseBtn">貼り付けた内容を読み取る</button></div>`;
+    <details class="more" id="pasteBox" style="margin-top:12px">
+      <summary>✍️ メール本文を貼り付けて読み取る</summary>
+      <div class="note" style="margin:6px 0">複数のメールをまとめて貼り付けてもOKです（自動で分割します）。</div>
+      <textarea id="impText" placeholder="メール本文を貼り付け&#10;ご利用日時：2026/07/15 12:34&#10;ご利用店舗：セブン－イレブン&#10;決済総額：¥646"></textarea>
+      <div style="margin-top:10px"><button type="button" class="btn ghost" id="parseBtn">貼り付けた内容を読み取る</button></div>
+    </details>`;
   if (t === "payslip") body = `
-    ${inArtifact ? '<div class="hint" style="background:var(--danger-soft);color:var(--minus)">⚠️ Claude内のプレビューでは写真OCRは動作しません。GitHub Pagesで公開したURLから開いてください。</div>' : ""}
-    <div class="frow" style="margin-bottom:10px">
+    ${inArtifact ? '<div class="hint err">⚠️ Claude内のプレビューでは写真の読み取りは動作しません。GitHub Pagesで公開したURLから開いてください。</div>' : ""}
+    <div class="frow" style="margin-bottom:12px">
       <div class="field"><label>だれの給与？</label><select id="psWho"><option value="ken">${esc(DB.settings.husbandName)}</option><option value="misuzu">${esc(DB.settings.wifeName)}</option></select></div>
       <div class="field"><label>対象の月</label><input type="month" id="psMonth" value="${state.cur}"></div>
     </div>
-    <div class="hint">📷 <b>写真をアップロードすると、AIが自動で内容を読み取ります</b>（設定画面でGemini APIキーの登録が必要です）。<b>裏表など複数枚ある場合は、まとめて選択</b>してください（内容を1つにまとめて読み取ります）。</div>
-    <div class="frow" style="margin-bottom:14px">
-      <label class="btn" style="display:inline-flex;align-items:center;gap:6px">📷 給与明細の写真を選ぶ（複数可）<input type="file" id="psPhoto" accept="image/*" capture="environment" multiple style="display:none"></label>
-      <span id="psPhotoStatus" class="note"></span>
-    </div>
-    <div style="border-top:1px solid var(--line);margin:14px 0"></div>
-    <div class="hint">またはテキストで貼り付け：スマホで明細を撮影 →
-      <b>iPhone</b>は写真を開いてテキスト部分を長押し→すべて選択→コピー、
-      <b>Android</b>はGoogleレンズの「テキスト」→すべて選択→コピー。
-      コピーした文字を下に貼り付けると、支給・控除・振込額を自動で読み取ります。</div>
-    <textarea id="impText" placeholder="給与明細のテキストを貼り付け&#10;例：&#10;給料 338,900&#10;支給額計 414,872&#10;控除合計 84,825&#10;振込額 316,596"></textarea>
-    <div style="margin-top:10px"><button class="btn ghost" id="parseBtn">貼り付けた内容を読み取る</button></div>
+    <label class="filepick"><span class="fi">📷</span>給与明細の写真を選ぶ・撮る<small>裏表など複数枚ある場合は、まとめて選択してください（AIが1つにまとめて読み取ります）</small><input type="file" id="psPhoto" accept="image/*" multiple></label>
+    <div id="psPhotoStatus" class="note" style="margin:8px 2px 0"></div>
+    <details class="more" id="pasteBox" style="margin-top:12px">
+      <summary>✍️ テキストを貼り付けて読み取る</summary>
+      <div class="note" style="margin:6px 0">スマホで明細を撮影 → <b>iPhone</b>は写真のテキストを長押し→すべて選択→コピー、<b>Android</b>はGoogleレンズの「テキスト」→すべて選択→コピー。貼り付けると支給・控除・振込額を読み取ります。</div>
+      <textarea id="impText" placeholder="給与明細のテキストを貼り付け&#10;例：&#10;給料 338,900&#10;支給額計 414,872&#10;控除合計 84,825&#10;振込額 316,596"></textarea>
+      <div style="margin-top:10px"><button type="button" class="btn ghost" id="parseBtn">貼り付けた内容を読み取る</button></div>
+    </details>
     <div id="psResult"></div>`;
 
   $("#view").innerHTML = `
+    <div class="page-title">取り込み</div>
+    <div class="page-sub">明細やメール、給与明細から自動で入力します</div>
     <div class="card">
-      <h2>📥 自動入力（取込）</h2>
-      <div class="subtabs">${tabs.map(x => `<button data-t="${x.id}" class="${t === x.id ? "on" : ""}">${x.label}</button>`).join("")}</div>
+      <div class="subtabs">${tabs.map(x => `<button type="button" data-t="${x.id}" class="${t === x.id ? "on" : ""}"><span class="si">${x.ic}</span>${x.label}</button>`).join("")}</div>
       ${body}
     </div>
     <div id="impPreview"></div>`;
@@ -1449,6 +2080,7 @@ function renderImport() {
   if ($("#csvFile")) $("#csvFile").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     const statusEl = $("#csvFileStatus");
+    if ($("#pasteBox")) $("#pasteBox").open = true;
     if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {
       statusEl.textContent = "🔄 PDFを読み取り中...";
       try {
@@ -1587,7 +2219,8 @@ function renderPreview() {
   const sum = rows.filter(r => r.checked).reduce((s, r) => s + numVal(r.amount), 0);
   $("#impPreview").innerHTML = `
   <div class="card">
-    <h2>プレビュー <span class="sp num">${nSel}件選択 ／ ${yen(sum)}</span></h2>
+    <div class="card-h"><h2><span class="em">👀</span>読み取り結果の確認</h2><span class="sp num">${nSel}件 ／ ${yen(sum)}</span></div>
+    <div class="note" style="margin-bottom:8px">登録しない行はチェックを外してください。カテゴリを変えると、次回から同じ店名を自動でそのカテゴリにします。</div>
     ${rows.some(r => r.dup) ? '<div class="hint">グレーの行は<b>登録済みと思われる重複</b>のため、チェックを外しています。</div>' : ""}
     <div class="scrollx"><table class="pv-table">
       <thead><tr><th></th><th>日付</th><th>内容</th><th style="text-align:right">金額</th><th>カテゴリ</th></tr></thead>
@@ -1608,8 +2241,8 @@ function renderPreview() {
       <span id="reconMsg" class="note" style="flex:1;min-width:180px"></span>
     </div>` : ""}
     <div class="frow" style="margin-top:12px;justify-content:flex-end">
-      <button class="btn ghost" id="impCancel">クリア</button>
-      <button class="btn" id="impCommit">選択した${nSel}件を登録</button>
+      <button type="button" class="btn ghost" id="impCancel">やめる</button>
+      <button type="button" class="btn" id="impCommit">選択した${nSel}件を登録</button>
     </div>
   </div>`;
   if ($("#reconAmt")) {
@@ -1656,7 +2289,7 @@ function commitImport() {
   save();
   state.impRows = [];
   toast(`${sel.length}件を登録しました` + (learned ? `（分類ルールを${learned}件学習）` : ""));
-  state.view = "home";
+  state.view = "book";
   if (sel.length) state.cur = sel[sel.length - 1].ym;
   render();
 }
@@ -1811,7 +2444,7 @@ function renderPsResult() {
       <div class="frow" style="align-items:flex-end">
         <div class="field"><label>読み取った手取り額（振込額）</label>
           <div class="yen-input"><input type="text" inputmode="numeric" id="psNet" class="num" value="${p.net != null ? fmtIn(p.net) : ""}" style="width:170px;text-align:right;font-weight:700"></div></div>
-        <button class="btn" id="psApply">この金額を収入に登録</button>
+        <button type="button" class="btn" id="psApply">この金額を収入に登録</button>
       </div>
       ${p.gross != null || p.ded != null ? `<div class="note" style="margin-top:6px">支給額計 ${p.gross != null ? yen(p.gross) : "—"} ／ 控除合計 ${p.ded != null ? yen(p.ded) : "—"}</div>` : ""}
       ${p.items.length ? `<details class="pslip" style="margin-top:8px"><summary>読み取った全${p.items.length}項目を確認</summary><table>${p.items.map(it => `<tr><td>${esc(it.label)}</td><td class="num" style="text-align:right">${yen(it.amount)}</td></tr>`).join("")}</table></details>` : '<div class="empty">項目を読み取れませんでした。「項目名 金額」の形で1行ずつになっているか確認してください。</div>'}
@@ -1825,15 +2458,18 @@ function renderPsResult() {
     m.income[who + "Items"] = p.items;
     save();
     toast(`${ymLabel(ym)}の${who === "ken" ? DB.settings.husbandName : DB.settings.wifeName}の収入に${yen(val)}を登録しました`);
-    state.cur = ym; state.view = "home"; state.psParsed = null;
+    state.cur = ym; state.view = "book"; state.psParsed = null;
     render(); window.scrollTo(0, 0);
   };
 }
 
 /* ============================================================ ANALYSIS ============================================================ */
 function renderAnalysis() {
-  const all = sortedYMs();
-  if (!all.length) { $("#view").innerHTML = '<div class="card"><div class="empty">データがありません</div></div>'; return; }
+  fitCharts();
+  const nowYM = todayYM();
+  /* 閲覧しただけで作られた未来の空の月（固定費だけ自動追加された月など）は集計から外す */
+  const all = sortedYMs().filter(ym => cmpYM(ym, nowYM) <= 0 || totals(ym).inc > 0);
+  if (!all.length) { $("#view").innerHTML = '<div class="card"><div class="empty">まだデータがありません</div></div>'; return; }
   const n = state.range === 0 ? all.length : state.range;
   const yms = all.slice(-n);
   state.rangeStart = yms[0];
@@ -1843,58 +2479,113 @@ function renderAnalysis() {
     return { ym, v: m && m.assets && m.assets.length ? assetTotal(m.assets) : null };
   }).filter(p => p.v != null);
 
-  // category stack (top cats over window, excluding legacy・楽天キャッシュチャージは集計対象外)
+  /* 平均は「締まった月」で計算（今月は途中なので平均を下げてしまう） */
+  const done = T.filter(t => cmpYM(t.ym, nowYM) < 0 && (t.inc > 0 || t.exp > 0));
+  const base = done.length ? done : T;
+  const avg = arr => arr.length ? arr.reduce((s, x) => s + x, 0) / arr.length : 0;
+  const avgInc = avg(base.map(t => t.inc)), avgExp = avg(base.map(t => t.exp)), avgBal = avg(base.map(t => t.bal));
+  const sumInc = T.reduce((s, t) => s + t.inc, 0), sumBal = T.reduce((s, t) => s + t.bal, 0);
+  const rate = sumInc > 0 ? Math.round(sumBal / sumInc * 100) : null;
+
+  // カテゴリ集計（過去データ・楽天キャッシュチャージは集計対象外）
   const catSums = {};
   yms.forEach(ym => (DB.months[ym]?.expenses || []).forEach(e => { if (e.cat !== "legacy" && !isChargeExpense(e)) catSums[e.cat] = (catSums[e.cat] || 0) + amtOf(e); }));
-  const topCats = Object.entries(catSums).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([id]) => id);
+  const catRank = Object.entries(catSums).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const catTotal = catRank.reduce((s, [, v]) => s + v, 0);
+  const catMonths = yms.filter(ym => (DB.months[ym]?.expenses || []).some(e => e.cat !== "legacy")).length || 1;
+  const topCats = catRank.slice(0, 7).map(([id]) => id);
   const hasCatData = topCats.length > 0;
 
-  const avg = arr => arr.length ? arr.reduce((s, x) => s + x, 0) / arr.length : 0;
-  const avgInc = avg(T.map(t => t.inc)), avgExp = avg(T.map(t => t.exp));
+  // 年ごとの集計
+  const years = {};
+  all.forEach(ym => {
+    const y = ym.slice(0, 4), t = totals(ym);
+    const Y = years[y] = years[y] || { inc: 0, exp: 0, bal: 0, n: 0 };
+    Y.inc += t.inc; Y.exp += t.exp; Y.bal += t.bal; Y.n++;
+  });
 
   $("#view").innerHTML = `
+  <div class="frow" style="justify-content:space-between">
+    <div class="page-title">分析</div>
+    <div class="seg rangebtns">${[[6, "6ヶ月"], [12, "1年"], [24, "2年"], [0, "全期間"]].map(([v, l]) =>
+      `<button type="button" data-r="${v}" class="${state.range === v ? "on" : ""}">${l}</button>`).join("")}</div>
+  </div>
+  <div class="stat-grid s4">
+    <div class="stat"><div class="sl">平均収入／月</div><div class="sv num">${yen(avgInc)}</div><div class="ss">${base.length}ヶ月の平均</div></div>
+    <div class="stat"><div class="sl">平均支出／月</div><div class="sv num">${yen(avgExp)}</div><div class="ss">チャージを除く</div></div>
+    <div class="stat"><div class="sl">平均残金／月</div><div class="sv num ${avgBal >= 0 ? "pos" : "neg"}">${yenS(avgBal)}</div><div class="ss">収入 − 支出</div></div>
+    <div class="stat"><div class="sl">期間の貯蓄率</div><div class="sv num">${rate != null ? rate + "%" : "—"}</div><div class="ss">残金合計 ${yenS(sumBal)}</div></div>
+  </div>
   <div class="card">
-    <h2>📈 収入と支出の推移</h2>
-    <div class="rangebtns">${[[6, "6ヶ月"], [12, "12ヶ月"], [24, "24ヶ月"], [0, "全期間"]].map(([v, l]) =>
-      `<button data-r="${v}" class="${state.range === v ? "on" : ""}">${l}</button>`).join("")}</div>
-    <div class="leg-inline"><span><span class="dot" style="background:var(--inc)"></span>収入（平均 ${yen(avgInc)}）</span><span><span class="dot" style="background:var(--exp)"></span>支出（平均 ${yen(avgExp)}）</span></div>
+    <div class="card-h"><h2><span class="em">📊</span>収入と支出の推移</h2></div>
+    <div class="leg-inline"><span><span class="dot" style="background:var(--inc)"></span>収入</span><span><span class="dot" style="background:var(--exp)"></span>支出</span><span class="muted-t">棒にカーソル（タップ）で詳細</span></div>
     <div class="chart">${barChart(T)}</div>
   </div>
   <div class="cols2">
     <div class="card">
-      <h2>🏦 資産合計の推移</h2>
-      ${assetPts.length >= 1 ? `<div class="chart">${areaChart(assetPts)}</div>` : '<div class="empty">資産の記録がある月がまだありません。ホームの「資産」欄に入力すると表示されます。</div>'}
+      <div class="card-h"><h2><span class="em">🏦</span>資産合計の推移</h2></div>
+      ${assetPts.length >= 1 ? `<div class="chart">${areaChart(assetPts)}</div>` : '<div class="empty">資産の記録がある月がまだありません。「資産」画面で入力すると表示されます。</div>'}
     </div>
     <div class="card">
-      <h2>🗂 カテゴリ別支出の推移</h2>
+      <div class="card-h"><h2><span class="em">🗂</span>カテゴリ別支出の推移</h2></div>
       ${hasCatData ? `
         <div class="leg-inline">${topCats.map(id => { const c = catById(id); return `<span><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</span>`; }).join("")}<span><span class="dot" style="background:#898781"></span>その他</span></div>
         <div class="chart">${stackChart(yms, topCats)}</div>`
-      : '<div class="empty">カテゴリ分けされた支出がまだありません。「取込」や支出入力を使うと自動で貯まります。</div>'}
+      : '<div class="empty">カテゴリ分けされた支出がまだありません。支出を入力・取り込むと自動で貯まります。</div>'}
     </div>
   </div>
-  <div class="card">
-    <h2>📋 月次一覧</h2>
-    <div class="scrollx"><table class="mini-table">
-      <thead><tr><th>月</th><th>収入</th><th>支出</th><th>残金</th><th>資産合計</th></tr></thead>
-      <tbody>${[...T].reverse().map(t => {
-        const m = DB.months[t.ym];
-        const at = m && m.assets && m.assets.length ? assetTotal(m.assets) : null;
-        return `<tr><td><a href="#" data-ym="${t.ym}" class="gomonth" style="color:var(--accent);font-weight:700;text-decoration:none">${ymLabel(t.ym)}</a></td>
-          <td class="num">${yen(t.inc)}</td><td class="num">${yen(t.exp)}</td>
-          <td class="num ${t.bal >= 0 ? "pos" : "neg"}">${yenS(t.bal)}</td>
-          <td class="num">${at != null ? yen(at) : "—"}</td></tr>`;
-      }).join("")}</tbody>
-    </table></div>
+  ${hasCatData ? `<div class="card">
+    <div class="card-h"><h2><span class="em">🏆</span>支出の多いカテゴリ</h2><span class="sp">${ymLabel(yms[0])} 〜 ${ymLabel(yms[yms.length - 1])}</span></div>
+    ${catRank.map(([id, v]) => { const c = catById(id); return `
+      <button type="button" class="crow" data-cat="${esc(id)}" title="今月の${esc(c.name)}を見る">
+        <span class="cic" style="--c:${c.color}">${catIcon(c)}</span>
+        <span class="cn"><span>${esc(c.name)}</span><span class="note" style="font-weight:500">月平均 ${yen(v / catMonths)}</span></span>
+        <span class="ca num">${yen(v)}</span>
+        <span class="cb"><span class="bar thin"><i style="width:${(v / catTotal * 100).toFixed(1)}%;background:${c.color}"></i></span><span class="cp num">${(v / catTotal * 100).toFixed(0)}%</span></span>
+      </button>`; }).join("")}
+  </div>` : ""}
+  <div class="cols2">
+    <div class="card">
+      <div class="card-h"><h2><span class="em">🗓</span>年ごとの集計</h2></div>
+      <div class="scrollx"><table class="mini-table">
+        <thead><tr><th>年</th><th>収入</th><th>支出</th><th>残金</th><th>貯蓄率</th></tr></thead>
+        <tbody>${Object.keys(years).sort().reverse().map(y => { const Y = years[y]; return `<tr>
+          <td><b>${y}年</b>${Y.n < 12 ? `<span class="note">（${Y.n}ヶ月）</span>` : ""}</td>
+          <td class="num">${yen(Y.inc)}</td><td class="num">${yen(Y.exp)}</td>
+          <td class="num ${Y.bal >= 0 ? "pos" : "neg"}">${yenS(Y.bal)}</td>
+          <td class="num">${Y.inc > 0 ? Math.round(Y.bal / Y.inc * 100) + "%" : "—"}</td></tr>`; }).join("")}</tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2><span class="em">📋</span>月ごとの一覧</h2><span class="sp note">行をタップでその月へ</span></div>
+      <div class="scrollx" style="max-height:440px;overflow-y:auto"><table class="mini-table">
+        <thead><tr><th>月</th><th>収入</th><th>支出</th><th>残金</th><th>資産合計</th></tr></thead>
+        <tbody>${[...T].reverse().map(t => {
+          const m = DB.months[t.ym];
+          const at = m && m.assets && m.assets.length ? assetTotal(m.assets) : null;
+          return `<tr class="click gomonth" data-ym="${t.ym}"><td><b style="color:var(--accent)">${ymLabel(t.ym)}</b></td>
+            <td class="num">${yen(t.inc)}</td><td class="num">${yen(t.exp)}</td>
+            <td class="num ${t.bal >= 0 ? "pos" : "neg"}">${yenS(t.bal)}</td>
+            <td class="num">${at != null ? yen(at) : "—"}</td></tr>`;
+        }).join("")}</tbody>
+      </table></div>
+    </div>
   </div>`;
 
   $$(".rangebtns button").forEach(b => b.onclick = () => { state.range = Number(b.dataset.r); renderAnalysis(); });
-  $$(".gomonth").forEach(a => a.onclick = e => { e.preventDefault(); state.cur = a.dataset.ym; state.view = "home"; render(); window.scrollTo(0, 0); });
+  $$(".gomonth").forEach(tr => tr.onclick = () => go("book", { cur: tr.dataset.ym, filterCat: null, search: "" }));
+  wireCommon($("#view"));
   wireTips();
 }
 
+
 /* ---- chart helpers ---- */
 const CH = { w: 720, h: 250, pl: 52, pr: 10, pt: 14, pb: 26 };
+/* スマホでは描画座標系を狭くして、縮小表示されても目盛りの文字が読める大きさを保つ */
+function fitCharts() {
+  const narrow = window.innerWidth < 640;
+  Object.assign(CH, narrow ? { w: 400, h: 240, pl: 46 } : { w: 720, h: 250, pl: 52 });
+}
 function niceMax(v) {
   if (v <= 0) return 1;
   const p = Math.pow(10, Math.floor(Math.log10(v)));
@@ -1907,7 +2598,7 @@ function gridLines(max, y) {
   for (let i = 0; i <= 4; i++) {
     const v = max / 4 * i, yy = y(v);
     out += `<line x1="${CH.pl}" x2="${CH.w - CH.pr}" y1="${yy}" y2="${yy}" stroke="var(--grid)" stroke-width="1"/>
-      <text x="${CH.pl - 6}" y="${yy + 3.5}" text-anchor="end" style="font-size:10px;fill:var(--muted)" class="num">${axisFmt(v)}</text>`;
+      <text x="${CH.pl - 6}" y="${yy + 3.5}" text-anchor="end" style="font-size:11px;fill:var(--muted)" class="num">${axisFmt(v)}</text>`;
   }
   return out;
 }
@@ -1929,7 +2620,7 @@ function barChart(T) {
     };
     bars += bar(t.inc, "var(--inc)", -bw - 1) + bar(t.exp, "var(--exp)", 1);
     const showLab = T.length <= 13 || i % Math.ceil(T.length / 12) === 0;
-    if (showLab) labels += `<text x="${cx}" y="${h - 8}" text-anchor="middle" style="font-size:9.5px;fill:var(--muted)">${ymShort(t.ym)}</text>`;
+    if (showLab) labels += `<text x="${cx}" y="${h - 8}" text-anchor="middle" style="font-size:10.5px;fill:var(--muted)">${ymShort(t.ym)}</text>`;
     hits += `<rect x="${pl + bwPair * i}" y="${pt}" width="${bwPair}" height="${ih}" fill="transparent" class="hit"
       data-tip="${esc(`<b>${ymLabel(t.ym)}</b><br>収入 ${yen(t.inc)}<br>支出 ${yen(t.exp)}<br>残金 ${yenS(t.bal)}`)}"/>`;
   });
@@ -1950,7 +2641,7 @@ function areaChart(pts) {
   let labels = "", hits = "";
   pts.forEach((p, i) => {
     const show = pts.length <= 13 || i % Math.ceil(pts.length / 12) === 0;
-    if (show) labels += `<text x="${x(i)}" y="${h - 8}" text-anchor="middle" style="font-size:9.5px;fill:var(--muted)">${ymShort(p.ym)}</text>`;
+    if (show) labels += `<text x="${x(i)}" y="${h - 8}" text-anchor="middle" style="font-size:10.5px;fill:var(--muted)">${ymShort(p.ym)}</text>`;
     const hw = pts.length === 1 ? iw : iw / (pts.length - 1);
     hits += `<rect x="${x(i) - hw / 2}" y="${pt}" width="${hw}" height="${ih}" fill="transparent" class="hit" data-tip="${esc(`<b>${ymLabel(p.ym)}</b><br>資産合計 ${yen(p.v)}`)}"/>`;
   });
@@ -1994,7 +2685,7 @@ function stackChart(yms, topCats) {
     topCats.forEach(id => { bars += seg(d.per[id] || 0, catById(id).color); });
     bars += seg(d.other, "#898781");
     const show = yms.length <= 13 || i % Math.ceil(yms.length / 12) === 0;
-    if (show) labels += `<text x="${x0 + bw / 2}" y="${h - 8}" text-anchor="middle" style="font-size:9.5px;fill:var(--muted)">${ymShort(d.ym)}</text>`;
+    if (show) labels += `<text x="${x0 + bw / 2}" y="${h - 8}" text-anchor="middle" style="font-size:10.5px;fill:var(--muted)">${ymShort(d.ym)}</text>`;
     const tipRows = topCats.filter(id => d.per[id]).map(id => `${esc(catById(id).name)} ${yen(d.per[id])}`).join("<br>");
     hits += `<rect x="${pl + bwSlot * i}" y="${pt}" width="${bwSlot}" height="${ih}" fill="transparent" class="hit"
       data-tip="${esc(`<b>${ymLabel(d.ym)}</b><br>${tipRows}${d.other ? "<br>その他 " + yen(d.other) : ""}${d.tot ? "<br><b>計 " + yen(d.tot) + "</b>" : "記録なし"}`)}"/>`;
@@ -2024,130 +2715,172 @@ function wireTips() {
 }
 
 /* ============================================================ SETTINGS ============================================================ */
+const APP_VERSION = "2.0";
+function getTheme() { try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; } }
+const THEME_KEY = "kakeibo-theme";
+function applyTheme(t) {
+  try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+  if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+  else document.documentElement.removeAttribute("data-theme");
+}
 function renderSettings() {
   const s = DB.settings;
+  const B = budgets();
   const inUse = new Set();
   Object.values(DB.months).forEach(m => m.expenses.forEach(e => inUse.add(e.cat)));
   const fbCfg = loadFirebaseConfig();
   const fbEmbedded = !!(EMBEDDED_FIREBASE_CONFIG && EMBEDDED_FIREBASE_CONFIG.apiKey);
   const fbConfigRaw = fbCfg ? JSON.stringify(fbCfg, null, 1) : "";
+  const theme = getTheme();
+  let rescue = null;
+  try { rescue = JSON.parse(localStorage.getItem(LS_KEY + "-rescue") || "null"); } catch (e) {}
+  if (rescue && dbWeight(rescue) <= dbWeight(DB)) rescue = null;
+  /* 予算の目安：直近3ヶ月（締まった月）のカテゴリ別平均 */
+  const pastYMs = sortedYMs().filter(ym => cmpYM(ym, todayYM()) < 0).slice(-3);
+  const avgOf = id => pastYMs.length ? pastYMs.reduce((sum, ym) => sum + (catSumsOf(ym)[id] || 0), 0) / pastYMs.length : 0;
+  const avgTotal = pastYMs.length ? pastYMs.reduce((sum, ym) => sum + totals(ym).exp, 0) / pastYMs.length : 0;
+
   $("#view").innerHTML = `
-  <div class="card">
-    <h2>☁️ 夫婦間リアルタイム同期</h2>
-    <div class="note" style="margin-bottom:10px">Firebase（Googleの無料サービス）を使って、この端末での変更を自動的にもう一方の端末にも反映します。
-    ${fbEmbedded ? '<br><b style="color:var(--accent-soft-ink)">✅ 同期設定はこのアプリに組み込み済みです。新しい端末では、このページのURLを開いて下のボタンでログインするだけで同じデータが表示されます。</b>' : "設定方法はセットアップガイドをご覧ください。"}
-    ${inArtifact ? '<br><b style="color:var(--minus)">⚠️ このページ（Claude内プレビュー）では同期は動作しません。GitHub Pagesで公開したURLから開いてください。</b>' : ""}</div>
-    <details ${fbCfg ? "" : "open"}>
-      <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--ink2)">${fbEmbedded ? "Firebase設定（組み込み済み・通常は操作不要）" : "Firebase設定" + (fbCfg ? "（登録済み・変更する場合はここを開く）" : "")}</summary>
-      <div class="field" style="margin-top:8px"><label>firebaseConfigを丸ごと貼り付け</label>
-        <textarea id="fbConfigText" placeholder='const firebaseConfig = {&#10;  apiKey: "...",&#10;  authDomain: "...",&#10;  projectId: "...",&#10;  ...&#10;};' style="min-height:110px;font-size:12px">${esc(fbConfigRaw)}</textarea></div>
-      <div style="margin-top:8px"><button class="btn mini ghost" id="fbConfigSave">設定を保存</button></div>
-    </details>
-    <div class="frow" style="margin-top:12px">
-      ${!fbCfg ? '<span class="note">↑ まずFirebase設定を保存してください</span>'
-        : fbUser ? `<span class="badge">🟢 ${esc(fbUser.email)} と同期中</span><button class="btn mini dangr" id="fbSignOutBtn">同期を解除</button>`
-        : `<button class="btn" id="fbSignInBtn">Googleでログインして同期を開始</button>`}
-    </div>
-    ${fbCfg ? `
-    <div style="margin-top:12px;border-top:1px solid var(--hairline);padding-top:12px">
-      <div class="note" style="margin-bottom:8px">📱 <b>別の端末（スマホ・PC）で同じデータを見るには</b>：${fbEmbedded
-        ? "その端末のブラウザでこのページのURLを開き、「Googleでログイン」を押すだけです。ホーム画面に追加しておくと便利です。"
-        : "下のボタンでリンクを作り、そのリンクをLINEやメールで自分に送って、その端末で開いてください。開くだけで設定が引き継がれるので、あとはGoogleでログインするだけです。"}</div>
-      <div class="frow"><button class="btn mini ghost" id="fbShareLink">🔗 ${fbEmbedded ? "このページのURLをコピー" : "引き継ぎリンクをコピー"}</button><span id="fbShareStatus" class="note"></span></div>
-      <textarea id="fbShareBox" readonly style="display:none;margin-top:8px;min-height:60px;font-size:11px" onclick="this.select()"></textarea>
-    </div>` : ""}
-  </div>
-  <div class="card">
-    <h2>🔌 API連携（写真OCR・Gmail自動取得）</h2>
-    <div class="note" style="margin-bottom:10px">給与明細の写真読み取りには<b>Google AI StudioのGemini APIキー</b>、Gmail自動取得には<b>Google CloudのOAuthクライアントID</b>が必要です。取得方法はセットアップガイドをご覧ください。
-    ${inArtifact ? '<br><b style="color:var(--minus)">⚠️ このページ（Claude内プレビュー）ではセキュリティ制限によりGoogle連携が動作しません。GitHub Pagesで公開したURLから開いてください。</b>' : ""}</div>
-    <div class="frow" style="margin-bottom:10px">
-      <div class="field" style="flex:1;min-width:220px"><label>Gemini APIキー</label><input type="password" id="setGeminiKey" value="${esc(s.geminiKey || "")}" placeholder="AIza..." style="width:100%"></div>
-    </div>
-    <div class="frow" style="margin-bottom:10px">
-      <div class="field" style="flex:1;min-width:220px"><label>Google OAuthクライアントID</label><input type="text" id="setClientId" value="${esc(s.googleClientId || "")}" placeholder="xxxxx.apps.googleusercontent.com" style="width:100%"></div>
-    </div>
-    <div class="frow">
-      <button class="btn" id="apiSave">保存</button>
-      <span class="note">Gmail接続状態：${gmailConnected() ? '<b style="color:var(--plus)">🟢 このセッションで接続中</b>' : "⚪ 未接続（取込タブから接続できます）"}${s.gmailLastSync ? `<br>最終取得：${new Date(s.gmailLastSync).toLocaleString("ja-JP")}` : ""}</span>
-    </div>
-    <details style="margin-top:12px">
-      <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--ink2)">詳細設定（検索条件・モデル名）</summary>
-      <div class="field" style="margin-top:8px"><label>Gmail検索条件</label><textarea id="setGmQuery" style="min-height:60px;font-size:12px">${esc(s.gmailQuery || DEFAULT_GMAIL_QUERY)}</textarea></div>
-      <div class="field" style="margin-top:8px"><label>Geminiモデル名</label><input type="text" id="setGeminiModel" value="${esc(s.geminiModel || DEFAULT_GEMINI_MODEL)}" style="width:220px"></div>
-    </details>
-  </div>
+  <div class="page-title">設定</div>
   <div class="cols2">
-  <div style="display:grid;gap:14px">
+  <div class="stack">
     <div class="card">
-      <h2>🎯 目標設定</h2>
-      <div class="frow">
-        <div class="field"><label>目標金額（円）</label><input type="text" id="gAmt" inputmode="numeric" class="num" value="${fmtIn(s.goal?.amount)}" style="width:160px;text-align:right;font-weight:700"></div>
-        <div class="field"><label>期限</label><input type="date" id="gDl" value="${s.goal?.deadline || ""}"></div>
-        <button class="btn" id="gSave">保存</button>
+      <div class="card-h"><h2><span class="em">☁️</span>端末間のリアルタイム同期</h2></div>
+      <div class="frow" style="margin-bottom:10px">
+        ${!fbCfg ? '<span class="note">↓ まずFirebase設定を保存してください</span>'
+          : fbUser ? `<span class="badge">🟢 ${esc(fbUser.email)} で同期中</span><button type="button" class="btn mini dangr" id="fbSignOutBtn">同期を解除</button>`
+          : `<button type="button" class="btn" id="fbSignInBtn">Googleでログインして同期を開始</button>`}
       </div>
-      <div class="note" style="margin-top:8px">資産合計（貯金＋投資）と比較して、ホームに「あといくら」と月々の必要ペースを表示します。</div>
+      <div class="note">この端末での変更は、数秒で他の端末（夫婦のスマホ・PC）にも自動で反映されます。
+      ${fbEmbedded ? "<br>新しい端末では、このページのURLを開いて「Googleでログイン」を押すだけで同じデータが表示されます。" : "設定方法はセットアップガイドをご覧ください。"}
+      ${inArtifact ? '<br><b style="color:var(--minus)">⚠️ このページ（Claude内プレビュー）では同期は動作しません。GitHub Pagesで公開したURLから開いてください。</b>' : ""}</div>
+      ${fbCfg ? `<div class="frow" style="margin-top:12px"><button type="button" class="btn mini outline" id="fbShareLink">🔗 ${fbEmbedded ? "このアプリのURLをコピー" : "引き継ぎリンクをコピー"}</button><span id="fbShareStatus" class="note"></span></div>
+      <textarea id="fbShareBox" readonly style="display:none;margin-top:8px;min-height:60px;font-size:11px" onclick="this.select()"></textarea>` : ""}
+      <details class="more" style="margin-top:12px" ${fbCfg ? "" : "open"}>
+        <summary>${fbEmbedded ? "Firebase設定（組み込み済み・通常は操作不要）" : "Firebase設定" + (fbCfg ? "（登録済み）" : "")}</summary>
+        <div class="field" style="margin-top:8px"><label>firebaseConfigを丸ごと貼り付け</label>
+          <textarea id="fbConfigText" placeholder='const firebaseConfig = {&#10;  apiKey: "...",&#10;  authDomain: "...",&#10;  projectId: "...",&#10;  ...&#10;};' style="min-height:110px;font-size:12px">${esc(fbConfigRaw)}</textarea></div>
+        <div style="margin-top:8px"><button type="button" class="btn mini ghost" id="fbConfigSave">設定を保存</button></div>
+      </details>
     </div>
+
     <div class="card">
-      <h2>👥 名前</h2>
-      <div class="frow">
+      <div class="card-h"><h2><span class="em">👛</span>月の予算</h2></div>
+      <div class="note" style="margin-bottom:10px">ホームに「今月あといくら使えるか」「1日あたりの目安」を表示します。合計を空欄にすると、カテゴリごとの予算の合計を使います。${pastYMs.length ? "灰色の数字は直近" + pastYMs.length + "ヶ月の平均です。" : ""}</div>
+      <div class="bud-row" style="border-bottom:1px solid var(--line)">
+        <span class="xic" style="--c:var(--accent)">👛</span>
+        <span><b>合計</b>${avgTotal ? `<br><span class="note">平均 ${yen(avgTotal)}</span>` : ""}</span>
+        <div class="yen-input"><input type="text" inputmode="numeric" class="num" id="budTotal" value="${fmtIn(B.total)}" placeholder="未設定"></div>
+      </div>
+      <div id="budCats">
+        ${userCats().map(c => { const a = avgOf(c.id); return `<div class="bud-row" data-id="${c.id}">
+          <span class="xic" style="--c:${c.color}">${catIcon(c)}</span>
+          <span style="min-width:0"><b>${esc(c.name)}</b>${a ? `<br><span class="note">平均 ${yen(a)}</span>` : ""}</span>
+          <div class="yen-input"><input type="text" inputmode="numeric" class="num budCat" value="${fmtIn(B.cats[c.id])}" placeholder="—"></div>
+        </div>`; }).join("")}
+      </div>
+      <button type="button" class="btn block" id="budSave" style="margin-top:12px">予算を保存</button>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-h"><h2><span class="em">🎯</span>目標</h2></div>
+      <div class="frow" style="align-items:flex-end">
+        <div class="field"><label>目標金額</label><div class="yen-input"><input type="text" id="gAmt" inputmode="numeric" class="num" value="${fmtIn(s.goal?.amount)}" style="width:170px"></div></div>
+        <div class="field"><label>期限</label><input type="date" id="gDl" value="${s.goal?.deadline || ""}"></div>
+        <button type="button" class="btn" id="gSave">保存</button>
+      </div>
+      <div class="note" style="margin-top:8px">資産合計（貯金＋投資元本）と比べて、「あといくら」と毎月の必要ペースを表示します。</div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2><span class="em">👥</span>名前と表示</h2></div>
+      <div class="frow" style="align-items:flex-end">
         <div class="field"><label>夫</label><input type="text" id="nH" value="${esc(s.husbandName)}" style="width:120px"></div>
         <div class="field"><label>妻</label><input type="text" id="nW" value="${esc(s.wifeName)}" style="width:120px"></div>
-        <button class="btn" id="nSave">保存</button>
+        <button type="button" class="btn" id="nSave">保存</button>
+      </div>
+      <div class="field" style="margin-top:14px"><span class="flabel">画面の明るさ（この端末だけ）</span>
+        <div class="seg" id="themeSeg">${[["auto", "端末に合わせる"], ["light", "ライト"], ["dark", "ダーク"]].map(([v, l]) => `<button type="button" data-t="${v}" class="${theme === v ? "on" : ""}">${l}</button>`).join("")}</div>
       </div>
     </div>
+
     <div class="card">
-      <h2>🗂 カテゴリ</h2>
+      <div class="card-h"><h2><span class="em">🗂</span>カテゴリ</h2></div>
+      <div class="note" style="margin-bottom:6px">アイコン・名前・色を変更できます（変更はすぐ保存されます）。</div>
       <div id="catList">
         ${s.categories.map(c => `
         <div class="set-row" data-id="${c.id}">
-          <input type="color" class="catColor" value="${c.color}" title="色を変更" style="width:28px;height:28px;padding:1px;border:1px solid var(--line);border-radius:7px;background:var(--surface)">
-          <span style="flex:1;font-weight:600">${esc(c.name)}</span>
-          ${c.id !== "other" && c.id !== "legacy" && !inUse.has(c.id) ? '<button class="iconb delCat" aria-label="削除">✕</button>' : '<span class="note">使用中</span>'}
+          <input type="color" class="colorpick catColor" value="${c.color}" title="色を変更" aria-label="${esc(c.name)}の色">
+          <input type="text" class="emoji-in catIcon" value="${esc(catIcon(c))}" maxlength="4" aria-label="${esc(c.name)}のアイコン">
+          <input type="text" class="catName" value="${esc(c.name)}" style="flex:1;min-width:100px;padding:8px 10px" aria-label="カテゴリ名">
+          ${c.id !== "other" && c.id !== "legacy" && !inUse.has(c.id) ? `<button type="button" class="iconb delCat" aria-label="削除">${svg("x", 16)}</button>` : '<span class="note" style="width:30px;text-align:center" title="使用中のため削除できません">使用中</span>'}
         </div>`).join("")}
       </div>
-      <div class="frow" style="margin-top:10px">
-        <input type="text" id="newCatName" placeholder="新しいカテゴリ名" style="flex:1;min-width:140px">
-        <input type="color" id="newCatColor" value="#2a78d6" style="width:44px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:4px">
-        <button class="btn mini" id="addCat">追加</button>
+      <div class="frow" style="margin-top:12px">
+        <input type="color" id="newCatColor" value="#2a78d6" class="colorpick">
+        <input type="text" id="newCatIcon" class="emoji-in" placeholder="🏷️" maxlength="4">
+        <input type="text" id="newCatName" placeholder="新しいカテゴリ名" style="flex:1;min-width:120px">
+        <button type="button" class="btn mini" id="addCat">追加</button>
       </div>
     </div>
     ${s.rules && s.rules.length ? `
     <div class="card">
-      <h2>🧠 学習した分類ルール</h2>
-      ${s.rules.slice(0, 30).map((r, i) => `<div class="set-row"><span style="flex:1">「${esc(r.kw)}」→ ${esc(catById(r.cat).name)}</span><button class="iconb delRule" data-i="${i}">✕</button></div>`).join("")}
+      <details class="more">
+        <summary>🧠 学習した分類ルール（${s.rules.length}件）</summary>
+        <div class="note" style="margin:6px 0">取込や入力でカテゴリを変えると、次回から同じ店名を自動でそのカテゴリにします。</div>
+        ${s.rules.slice(0, 60).map((r, i) => `<div class="set-row"><span style="flex:1;font-size:13.5px">「${esc(r.kw)}」→ ${catIcon(catById(r.cat))} ${esc(catById(r.cat).name)}</span><button type="button" class="iconb delRule" data-i="${i}" aria-label="削除">${svg("x", 16)}</button></div>`).join("")}
+      </details>
     </div>` : ""}
   </div>
-  <div style="display:grid;gap:14px">
+  </div>
+
+  <div class="cols2">
     <div class="card">
-      <h2>💾 バックアップ</h2>
-      <div class="note" style="margin-bottom:10px">データは<b>この端末のブラウザ内</b>に保存されます。スマホとPCの両方で使う場合は、書き出したファイルをもう一方の端末で読み込んでください。定期的なバックアップをおすすめします。</div>
+      <div class="card-h"><h2><span class="em">🔌</span>API連携（写真の読み取り・Gmail自動取得）</h2></div>
+      <div class="note" style="margin-bottom:10px">給与明細・カード明細の読み取りには<b>Google AI StudioのGemini APIキー</b>、Gmail自動取得には<b>Google CloudのOAuthクライアントID</b>が必要です（入手方法はセットアップガイド）。
+      ${inArtifact ? '<br><b style="color:var(--minus)">⚠️ このページ（Claude内プレビュー）ではGoogle連携は動作しません。GitHub Pagesで公開したURLから開いてください。</b>' : ""}</div>
+      <div class="field" style="margin-bottom:10px"><label>Gemini APIキー</label><input type="password" id="setGeminiKey" value="${esc(s.geminiKey || "")}" placeholder="AIza..." autocomplete="off"></div>
+      <div class="field" style="margin-bottom:10px"><label>Google OAuthクライアントID</label><input type="text" id="setClientId" value="${esc(s.googleClientId || "")}" placeholder="xxxxx.apps.googleusercontent.com"></div>
+      <details class="more" style="margin-bottom:10px">
+        <summary>詳細設定（検索条件・モデル名）</summary>
+        <div class="field" style="margin-top:8px"><label>Gmail検索条件</label><textarea id="setGmQuery" style="min-height:60px;font-size:12px">${esc(s.gmailQuery || DEFAULT_GMAIL_QUERY)}</textarea></div>
+        <div class="field" style="margin-top:8px"><label>Geminiモデル名</label><input type="text" id="setGeminiModel" value="${esc(s.geminiModel || DEFAULT_GEMINI_MODEL)}" style="width:220px"></div>
+      </details>
       <div class="frow">
-        <button class="btn" id="expJson">📤 データを書き出す</button>
-        <label class="btn ghost" style="display:inline-flex;align-items:center">📥 読み込む<input type="file" id="impJson" accept=".json" style="display:none"></label>
+        <button type="button" class="btn" id="apiSave">保存</button>
+        <span class="note">Gmail：${gmailConnected() ? '<b style="color:var(--plus)">🟢 接続中</b>' : "⚪ 未接続（取込画面から接続）"}${s.gmailLastSync ? `・最終取得 ${new Date(s.gmailLastSync).toLocaleString("ja-JP")}` : ""}</span>
       </div>
-      <textarea id="jsonBox" style="margin-top:10px;display:none"></textarea>
-      ${(() => {
-        let rescue = null;
-        try { rescue = JSON.parse(localStorage.getItem(LS_KEY + "-rescue") || "null"); } catch (e) {}
-        if (!rescue || dbWeight(rescue) <= dbWeight(DB)) return "";
-        return `<div style="margin-top:12px;border-top:1px solid var(--hairline);padding-top:12px">
+    </div>
+    <div class="stack">
+      <div class="card">
+        <div class="card-h"><h2><span class="em">💾</span>バックアップ</h2></div>
+        <div class="note" style="margin-bottom:10px">データはクラウドに同期されていますが、念のため<b>ときどきファイルに書き出して</b>おくと安心です。</div>
+        <div class="frow">
+          <button type="button" class="btn" id="expJson">📤 ファイルに書き出す</button>
+          <label class="btn outline" style="cursor:pointer">📥 ファイルから読み込む<input type="file" id="impJson" accept=".json,application/json" style="display:none"></label>
+        </div>
+        <textarea id="jsonBox" style="margin-top:10px;display:none"></textarea>
+        ${rescue ? `<div style="margin-top:12px;border-top:1px solid var(--hairline);padding-top:12px">
           <div class="note" style="margin-bottom:8px">🛟 <b>この端末には、同期で置き換わる直前のデータが残っています</b>（記録${dbWeight(rescue)}件。今表示中は${dbWeight(DB)}件）。同期後にデータが減ってしまった場合は、こちらから戻せます。</div>
-          <button class="btn dangr" id="rescueRestore">退避データを復元する（${dbWeight(rescue)}件）</button>
-        </div>`;
-      })()}
-    </div>
-    <div class="card">
-      <h2>📱 スマホで使うには</h2>
-      <div class="note">GitHub Pagesで公開したURL（Claudeアカウント不要・夫婦どちらの端末でも開けます）をスマホのブラウザで開き、共有メニューから<b>「ホーム画面に追加」</b>するとアプリのように使えます。写真OCRやGmail自動取得はこのURLからのみ動作します。</div>
-    </div>
-    <div class="card">
-      <h2>⚠️ データの初期化</h2>
-      <button class="btn dangr" id="resetAll">すべてのデータを削除してやり直す</button>
+          <button type="button" class="btn dangr" id="rescueRestore">退避データを復元する（${dbWeight(rescue)}件）</button>
+        </div>` : ""}
+      </div>
+      <div class="card">
+        <div class="card-h"><h2><span class="em">📱</span>スマホで使うには</h2></div>
+        <div class="note">このアプリのURLをスマホのブラウザで開き、共有メニューから<b>「ホーム画面に追加」</b>するとアプリのように使えます（Claudeのアカウントは不要です）。</div>
+      </div>
+      <details class="card more">
+        <summary style="color:var(--minus)">⚠️ データの初期化</summary>
+        <div class="note" style="margin:8px 0">この端末と、同期中の全端末のデータがすべて消えます。先にバックアップを書き出してください。</div>
+        <button type="button" class="btn dangr" id="resetAll">すべてのデータを削除してやり直す</button>
+      </details>
     </div>
   </div>
-  </div>`;
+  <div class="ver">わが家の家計簿 ver ${APP_VERSION}</div>`;
 
+  /* ---- 同期 ---- */
   $("#fbConfigSave").onclick = async () => {
     const text = $("#fbConfigText").value.trim();
     if (!text) { toast("設定を貼り付けてください"); return; }
@@ -2160,7 +2893,7 @@ function renderSettings() {
     renderSettings();
   };
   if ($("#fbSignInBtn")) $("#fbSignInBtn").onclick = fbSignIn;
-  if ($("#fbSignOutBtn")) $("#fbSignOutBtn").onclick = () => { fbSignOut(); renderSettings(); };
+  if ($("#fbSignOutBtn")) $("#fbSignOutBtn").onclick = () => { fbSignOut(); render(); };
   if ($("#fbShareLink")) $("#fbShareLink").onclick = async () => {
     const link = makeSetupLink();
     if (!link) { toast("先にFirebase設定を保存してください"); return; }
@@ -2175,44 +2908,73 @@ function renderSettings() {
     }
   };
 
+  /* ---- 予算 ---- */
+  $("#budSave").onclick = () => {
+    const b = budgets();
+    b.total = numVal($("#budTotal").value);
+    b.cats = {};
+    $$("#budCats .bud-row").forEach(row => { const v = numVal($(".budCat", row).value); if (v > 0) b.cats[row.dataset.id] = v; });
+    save(); toast("予算を保存しました"); renderSettings();
+  };
+  $$("#budCats .budCat, #budTotal").forEach(inp => inp.addEventListener("change", () => { inp.value = fmtIn(numVal(inp.value)); }));
+
+  /* ---- 目標・名前・テーマ ---- */
+  $("#gSave").onclick = () => { s.goal = { amount: numVal($("#gAmt").value), deadline: $("#gDl").value }; save(); toast("目標を保存しました"); };
+  $("#nSave").onclick = () => { s.husbandName = $("#nH").value.trim() || "夫"; s.wifeName = $("#nW").value.trim() || "妻"; save(); toast("名前を保存しました"); };
+  $$("#themeSeg button").forEach(b => b.onclick = () => { applyTheme(b.dataset.t); $$("#themeSeg button").forEach(x => x.classList.toggle("on", x === b)); });
+
+  /* ---- カテゴリ ---- */
+  const catOf = el => s.categories.find(x => x.id === el.closest(".set-row").dataset.id);
+  $$(".delCat").forEach(b => b.onclick = () => {
+    const c = catOf(b);
+    if (!confirm(`カテゴリ「${c.name}」を削除しますか？`)) return;
+    s.categories = s.categories.filter(x => x.id !== c.id);
+    if (budgets().cats[c.id]) delete budgets().cats[c.id];
+    save(); renderSettings();
+  });
+  $$(".catColor").forEach(inp => inp.onchange = () => { const c = catOf(inp); if (c) { c.color = inp.value; save(); toast(`「${c.name}」の色を変更しました`); } });
+  $$(".catIcon").forEach(inp => inp.onchange = () => { const c = catOf(inp); if (c) { const v = inp.value.trim(); if (v) c.icon = v; else delete c.icon; save(); inp.value = catIcon(c); toast(`「${c.name}」のアイコンを変更しました`); } });
+  $$(".catName").forEach(inp => inp.onchange = () => {
+    const c = catOf(inp);
+    const v = inp.value.trim();
+    if (!c) return;
+    if (!v) { inp.value = c.name; return; }
+    c.name = v; save(); toast("カテゴリ名を変更しました");
+  });
+  $("#addCat").onclick = () => {
+    const name = $("#newCatName").value.trim();
+    if (!name) { toast("カテゴリ名を入力してください"); return; }
+    const c = { id: uid(), name, color: $("#newCatColor").value };
+    const ic = $("#newCatIcon").value.trim();
+    if (ic) c.icon = ic;
+    const otherIdx = s.categories.findIndex(x => x.id === "legacy" || x.id === "other");
+    s.categories.splice(otherIdx >= 0 ? otherIdx : s.categories.length, 0, c);
+    save(); renderSettings(); toast("カテゴリを追加しました");
+  };
+  $$(".delRule").forEach(b => b.onclick = () => { s.rules.splice(Number(b.dataset.i), 1); save(); renderSettings(); });
+
+  /* ---- API ---- */
   $("#apiSave").onclick = () => {
     s.geminiKey = $("#setGeminiKey").value.trim();
     s.googleClientId = $("#setClientId").value.trim();
     if ($("#setGmQuery")) s.gmailQuery = $("#setGmQuery").value.trim() || DEFAULT_GMAIL_QUERY;
     if ($("#setGeminiModel")) s.geminiModel = $("#setGeminiModel").value.trim() || DEFAULT_GEMINI_MODEL;
+    migrate();
     save(); toast("API設定を保存しました");
   };
-  $("#gSave").onclick = () => { s.goal = { amount: numVal($("#gAmt").value), deadline: $("#gDl").value }; save(); toast("目標を保存しました"); };
-  $("#nSave").onclick = () => { s.husbandName = $("#nH").value.trim() || "夫"; s.wifeName = $("#nW").value.trim() || "妻"; save(); toast("名前を保存しました"); };
-  $$(".delCat").forEach(b => b.onclick = () => {
-    const id = b.closest(".set-row").dataset.id;
-    s.categories = s.categories.filter(c => c.id !== id); save(); renderSettings();
-  });
-  $$(".catColor").forEach(inp => inp.onchange = () => {
-    const id = inp.closest(".set-row").dataset.id;
-    const c = s.categories.find(x => x.id === id);
-    if (c) { c.color = inp.value; save(); toast(`「${c.name}」の色を変更しました`); }
-  });
-  $("#addCat").onclick = () => {
-    const name = $("#newCatName").value.trim();
-    if (!name) { toast("カテゴリ名を入力してください"); return; }
-    s.categories.splice(s.categories.length - 2, 0, { id: uid(), name, color: $("#newCatColor").value });
-    save(); renderSettings(); toast("カテゴリを追加しました");
-  };
-  $$(".delRule").forEach(b => b.onclick = () => { s.rules.splice(Number(b.dataset.i), 1); save(); renderSettings(); });
 
+  /* ---- バックアップ ---- */
   if ($("#rescueRestore")) $("#rescueRestore").onclick = () => {
-    let rescue = null;
-    try { rescue = JSON.parse(localStorage.getItem(LS_KEY + "-rescue") || "null"); } catch (e) {}
-    if (!rescue) { toast("退避データが見つかりません"); return; }
-    if (!confirm(`退避データ（記録${dbWeight(rescue)}件）を復元し、同期している他の端末にも反映します。よろしいですか？`)) return;
-    DB = rescue;
+    let r = null;
+    try { r = JSON.parse(localStorage.getItem(LS_KEY + "-rescue") || "null"); } catch (e) {}
+    if (!r) { toast("退避データが見つかりません"); return; }
+    if (!confirm(`退避データ（記録${dbWeight(r)}件）を復元し、同期している他の端末にも反映します。よろしいですか？`)) return;
+    DB = r;
     save(); // 復元した内容を最新としてクラウドにも送る
     localStorage.removeItem(LS_KEY + "-rescue");
     toast("データを復元しました");
     render();
   };
-
   $("#expJson").onclick = async () => {
     const data = JSON.stringify(DB, null, 1);
     const fn = "kakeibo-backup-" + new Date().toISOString().slice(0, 10).replaceAll("-", "") + ".json";
@@ -2220,21 +2982,30 @@ function renderSettings() {
       try { await window.claude.downloads.save({ filename: fn, data }); toast("バックアップを保存しました"); return; }
       catch (err) { if (err && err.code === "declined") return; }
     }
-    const box = $("#jsonBox"); box.style.display = "block"; box.value = data; box.select();
-    try { document.execCommand("copy"); toast("クリップボードにコピーしました"); } catch (e) { toast("表示されたテキストをコピーして保存してください"); }
+    try {
+      const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = fn;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast("バックアップファイルを保存しました");
+    } catch (e) {
+      const box = $("#jsonBox"); box.style.display = "block"; box.value = data; box.select();
+      try { document.execCommand("copy"); toast("クリップボードにコピーしました"); } catch (e2) { toast("表示されたテキストをコピーして保存してください"); }
+    }
   };
   $("#impJson").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try {
       const obj = JSON.parse(await f.text());
       if (!obj || !obj.months || !obj.settings) throw new Error("bad");
-      if (!confirm("現在のデータを読み込んだ内容で置き換えます。よろしいですか？")) return;
-      DB = obj; save(); toast("データを読み込みました"); render();
+      if (!confirm("現在のデータを、読み込んだファイルの内容で置き換えます（同期中の全端末に反映されます）。よろしいですか？")) return;
+      DB = obj; migrate(); save(); toast("データを読み込みました"); render();
     } catch (err) { toast("ファイルを読み込めませんでした"); }
   };
   $("#resetAll").onclick = () => {
     if (!confirm("すべてのデータを削除します。よろしいですか？")) return;
-    if (!confirm("本当に削除しますか？（バックアップを取ることをおすすめします）")) return;
+    if (!confirm("本当に削除しますか？（同期中の全端末からも消えます。バックアップを取ることをおすすめします）")) return;
     localStorage.removeItem(LS_KEY); DB = seedData(); save(); toast("初期化しました"); render();
   };
 }
@@ -2243,13 +3014,29 @@ function renderSettings() {
 function render() {
   renderNav();
   renderMonthbar();
-  if (state.view === "home") renderHome();
-  else if (state.view === "import") renderImport();
-  else if (state.view === "analysis") renderAnalysis();
+  const v = state.view;
+  if (v === "home") renderHome();
+  else if (v === "book") renderBook();
+  else if (v === "assets") renderAssets();
+  else if (v === "import") renderImport();
+  else if (v === "analysis") renderAnalysis();
   else renderSettings();
+  updateSyncBadge();
 }
+/* 月バーをヘッダー直下に固定するための実測（フォント・改行差を吸収） */
+function syncHeaderHeight() {
+  const h = document.getElementById("appHeader");
+  if (h) document.documentElement.style.setProperty("--header-h", h.offsetHeight + "px");
+}
+
 const importedFromLink = importConfigFromHash();
 load();
+$("#setBtn").innerHTML = svg("gear", 22);
+$("#setBtn").onclick = () => go("settings");
+$("#brandBtn").onclick = () => go("home");
+$("#fab").innerHTML = svg("plus", 22) + "<span>支出を追加</span>";
+$("#fab").onclick = () => openAddSheet();
+$("#syncBadge").onclick = () => { if (fbAuthReady && !fbUser) fbSignIn(); else go("settings"); };
 render();
 if (loadFirebaseConfig() && !inArtifact) {
   fbInit();
@@ -2262,12 +3049,16 @@ window.addEventListener("hashchange", () => {
   render();
   if (!inArtifact) { fbInit(); toast("同期の設定を読み込みました。Googleでログインしてください"); }
 });
-
-/* 月バーをヘッダー直下に固定するための実測（フォント・改行差を吸収） */
-function syncHeaderHeight() {
-  const h = document.getElementById("appHeader");
-  if (h) document.documentElement.style.setProperty("--header-h", h.offsetHeight + "px");
-}
+window.addEventListener("online", updateSyncBadge);
+window.addEventListener("offline", updateSyncBadge);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { closeSheet(); return; }
+  /* PCでは「N」キーで支出入力をすぐ開ける */
+  const tag = (e.target && e.target.tagName) || "";
+  if ((e.key === "n" || e.key === "N") && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(tag) && !$("#sheet")) { e.preventDefault(); openAddSheet(); }
+});
 syncHeaderHeight();
 window.addEventListener("resize", syncHeaderHeight);
 </script>
+</body>
+</html>
