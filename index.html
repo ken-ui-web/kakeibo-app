@@ -363,6 +363,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);flex:none
 .howto{margin:8px 0 8px;padding-left:1.4em;font-size:13px;line-height:1.75;color:var(--ink2)}
 .howto li{margin-bottom:4px}
 .filepick{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;border:2px dashed var(--line);border-radius:16px;padding:22px 14px;text-align:center;cursor:pointer;background:var(--surface2);color:var(--ink2);font-size:13px;font-weight:700;transition:border-color .15s}
+.filepick.busy{opacity:.5;pointer-events:none}
 .filepick:hover{border-color:var(--accent);color:var(--accent)}
 .filepick .fi{font-size:28px;line-height:1.2}
 .filepick input{display:none}
@@ -696,7 +697,7 @@ function ensureRakutenCashRows(ym, m) {
 
 /* ---------- app state ---------- */
 const state = {
-  view: "home", cur: todayYM(), impTab: "csv", impRows: [], impNotice: "", range: 12, rangeStart: "", psParsed: null,
+  view: "home", cur: todayYM(), rec: null, impTab: "csv", impRows: [], impNotice: "", range: 12, rangeStart: "", psParsed: null,
   incOpen: {}, reconcile: null, consolidateOpen: {},
   listMode: "cat", filterCat: null, search: "", searchAll: false, carriedYM: null
 };
@@ -1832,8 +1833,12 @@ async function callGeminiJSON(images, prompt) {
     let res;
     /* Gemini 3以降はtemperatureを既定値のまま使うようGoogleが推奨しているため、旧世代だけ0にする */
     const genConfig = { responseMimeType: "application/json", ...(/^gemini-(1|2)\./.test(m) ? { temperature: 0 } : {}) };
+    /* 応答が返ってこないまま待ち続けないよう、2分で打ち切る */
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const killer = ctrl ? setTimeout(() => ctrl.abort(), 120000) : null;
     try {
       res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(key)}`, {
+        signal: ctrl ? ctrl.signal : undefined,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1842,10 +1847,13 @@ async function callGeminiJSON(images, prompt) {
         })
       });
     } catch (err) {
-      throw new Error("通信できませんでした。GitHub Pagesで公開したURLから開いているか確認してください。");
+      clearTimeout(killer);
+      if (err && err.name === "AbortError") throw Object.assign(new Error(`AIから2分以上応答がありませんでした（モデル「${m}」）。電波の良い場所で、もう一度お試しください。`), { timeout: true });
+      throw new Error("通信できませんでした。電波の状態を確認するか、GitHub Pagesで公開したURLから開いているか確認してください。（" + ((err && err.message) || "") + "）");
     }
     if (!res.ok) {
       const body = await res.json().catch(() => null);
+      clearTimeout(killer);
       const raw = (body && body.error && body.error.message) || ("Gemini APIエラー（" + res.status + "）");
       console.error("Gemini API error (" + m + "):", raw);
       if (res.status === 404 || /not found|is not supported|no longer available|deprecated/i.test(raw)) { lastErr = new Error(`モデル「${m}」が使えませんでした：${raw}`); continue; }
@@ -1861,10 +1869,16 @@ async function callGeminiJSON(images, prompt) {
     }
     /* 指定モデルが「存在しない」せいで別モデルを使ったときだけ、次回からそのモデルにする（混雑で一時的に代えた場合は戻す） */
     if (m !== model && !busyErr) { DB.settings.geminiModel = m; save(); }
-    const data = await res.json();
+    let data;
+    try { data = await res.json(); }
+    catch (err) { throw new Error(err && err.name === "AbortError" ? "AIの応答の受け取り中に時間切れになりました。もう一度お試しください。" : "AIの応答を受け取れませんでした。もう一度お試しください。"); }
+    finally { clearTimeout(killer); }
     const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
     const text = parts.filter(p => p && p.text && !p.thought).map(p => p.text).join("");
-    if (!text) throw new Error("読み取り結果が空でした");
+    if (!text) {
+      const why = (data && data.promptFeedback && data.promptFeedback.blockReason) || (data && data.candidates && data.candidates[0] && data.candidates[0].finishReason) || "理由不明";
+      throw new Error(`AIの読み取り結果が空でした（${why}）。もう一度お試しください。`);
+    }
     try { return JSON.parse(text); }
     catch (e) {
       const mm = text.match(/\{[\s\S]*\}/);   // 念のため前後に余計な文字が付いた場合も拾う
@@ -1897,18 +1911,24 @@ async function callGeminiCardOCR(images) {
    楽天ペイの決済通知メールは楽天側で2026-10-26から停止されたため、アプリの履歴画面を録画して読ませる。
    動画をそのままGeminiに送ると数十MBになり送れないことが多いので、ブラウザ内で静止画を切り出し、
    画面が変わったコマだけをJPEGにして送る（iPhoneの画面収録＝HEVCでも、そのiPhoneのSafariならデコードできる） */
-const REC_MAX_FRAMES = 90, REC_CHUNK = 12, REC_WIDTH = 720;
+/* iPhoneのSafariはメモリが厳しく、使いすぎるとページごと再読み込みされる。
+   コマ数・画像サイズ・1回に送る枚数を控えめにし、canvasは1枚を使い回す */
+const REC_MAX_FRAMES = 60, REC_CHUNK = 8, REC_WIDTH = 640;
+let jpgCanvas = null, sigCanvas = null;
 function drawToJpeg(src, w, h) {
   const scale = Math.min(1, REC_WIDTH / w);
-  const c = document.createElement("canvas");
+  const c = jpgCanvas || (jpgCanvas = document.createElement("canvas"));
   c.width = Math.round(w * scale); c.height = Math.round(h * scale);
   c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
-  return { base64: c.toDataURL("image/jpeg", 0.72).split(",")[1], mimeType: "image/jpeg" };
+  const url = c.toDataURL("image/jpeg", 0.7);
+  if (url.length < 1000) throw new Error("画面の画像を作れませんでした（スマホのメモリ不足の可能性があります）");
+  return { base64: url.split(",")[1], mimeType: "image/jpeg" };
 }
+function releaseCanvases() { [jpgCanvas, sigCanvas].forEach(c => { if (c) { c.width = 0; c.height = 0; } }); jpgCanvas = sigCanvas = null; }
 /* 画面中央の帯（上下の固定ヘッダー・タブバーを除く）を 32×96 のグレースケールに縮めた「指紋」 */
 const SIG_W = 32, SIG_H = 96;
 function frameSignature(src, w, h) {
-  const c = document.createElement("canvas");
+  const c = sigCanvas || (sigCanvas = document.createElement("canvas"));
   c.width = SIG_W; c.height = SIG_H;
   const ctx = c.getContext("2d", { willReadFrequently: true });
   const y0 = Math.round(h * 0.12), bh = Math.round(h * 0.78);
@@ -2091,17 +2111,28 @@ function mergePayHistory(groups) {
   });
   return [...best.values()].flat();
 }
+/* 読み取りの途中でページが再読み込みされた（iPhoneのメモリ不足など）ときに、次に開いたとき
+   「どこで止まったか」を表示できるよう、進行中の段階をこの端末に記録しておく */
+const REC_JOB_KEY = "kakeibo-v1-recjob";
+function recJob(stage) {
+  try { if (stage) localStorage.setItem(REC_JOB_KEY, JSON.stringify({ stage, at: Date.now() })); else localStorage.removeItem(REC_JOB_KEY); } catch (e) {}
+}
 async function readPayHistoryMedia(files, onStatus) {
   const images = [];
-  for (const f of files) {
-    if (/^video\//.test(f.type) || /\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name)) {
-      const fr = await extractVideoFrames(f, (p, n) => onStatus(`🎬 動画から画面を切り出しています… ${Math.round(p * 100)}%（${n}コマ）`));
-      images.push(...fr);
-    } else {
-      onStatus(`🖼 画像を準備しています… ${images.length + 1}枚目`);
-      images.push(await imageFileToJpeg(f));
+  const sizeMB = files.reduce((s, f) => s + (f.size || 0), 0) / 1048576;
+  try {
+    for (const f of files) {
+      if (/^video\//.test(f.type) || /\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name)) {
+        recJob(`動画から画面を切り出す（${sizeMB.toFixed(0)}MB）`);
+        const fr = await extractVideoFrames(f, (p, n) => onStatus(`🎬 動画から画面を切り出しています… ${Math.round(p * 100)}%（${n}コマ）`));
+        images.push(...fr);
+      } else {
+        recJob(`画像を準備する（${images.length + 1}枚目）`);
+        onStatus(`🖼 画像を準備しています… ${images.length + 1}枚目`);
+        images.push(await imageFileToJpeg(f));
+      }
     }
-  }
+  } finally { releaseCanvases(); }
   if (!images.length) throw new Error("読み取れる画面がありませんでした");
   /* 境目の取引を取りこぼさないよう、1コマ重ねて分割する */
   const chunks = [];
@@ -2110,13 +2141,26 @@ async function readPayHistoryMedia(files, onStatus) {
   for (let i = 0; i < chunks.length; i++) {
     let r = null;
     for (let attempt = 0; ; attempt++) {
-      onStatus(`🤖 AIが読み取っています…（${i + 1}/${chunks.length}）※${images.length}コマ` + (attempt ? `　AIが混み合っているため、待ってから再試行中（${attempt}/4回目）` : ""));
+      const head = `🤖 AIが読み取っています…（${i + 1}/${chunks.length}）※全${images.length}コマ` + (attempt ? `　再試行${attempt}/4回目` : "");
+      recJob(`AIの読み取り（${i + 1}/${chunks.length}）`);
+      /* 応答待ちの間も動いていることが分かるよう、経過秒数を出す */
+      const t0 = Date.now();
+      onStatus(head);
+      const tick = setInterval(() => onStatus(`${head}　${Math.round((Date.now() - t0) / 1000)}秒経過`), 1000);
       try { r = await callGeminiPayHistoryOCR(chunks[i]); break; }
       catch (err) {
-        /* 無料枠の「1分あたりの回数制限」に当たったときは少し待ってやり直す */
-        if (err && err.rate && attempt < 4) { await new Promise(res => setTimeout(res, 15000 * (attempt + 1))); continue; }
+        /* 混雑・「1分あたりの回数制限」のときは、待ち時間を表示しながら少し待ってやり直す */
+        if (err && err.rate && attempt < 4) {
+          clearInterval(tick);
+          const waitS = 15 * (attempt + 1);
+          for (let s = waitS; s > 0; s--) {
+            onStatus(`⏳ ${err.busy ? "GoogleのAIが混み合っています" : "AIの無料枠の1分あたりの回数制限に達しました"}。${s}秒後に自動でやり直します（${attempt + 1}/4回目）`);
+            await new Promise(res => setTimeout(res, 1000));
+          }
+          continue;
+        }
         throw err;
-      }
+      } finally { clearInterval(tick); }
     }
     results.push((r && r.transactions) || []);
   }
@@ -2314,8 +2358,8 @@ function renderImport() {
     ${inArtifact ? '<div class="hint err">⚠️ Claude内のプレビューではGmail連携・AI読み取りは動作しません。GitHub Pagesで公開したURLから開いてください。</div>' : ""}
     <div class="imp-sec-h">🎬 履歴の画面録画から取り込む</div>
     <div class="note" style="margin:0 2px 10px">楽天ペイの決済通知メールは、楽天側で2026年10月26日から一時停止されています。そのあいだは、楽天ペイアプリの履歴画面を<b>画面録画</b>して読み込ませてください。AIが日付・お店・金額を読み取ります（スクリーンショットを複数枚まとめて選んでもOK）。</div>
-    <label class="filepick"><span class="fi">🎬</span>録画した動画（またはスクショ）を選ぶ<small>${DB.settings.geminiKey ? "1か月分を1本の録画にまとめてOK。重なって写った取引は自動で1件にまとめます" : "⚠️ 先に設定画面でGemini APIキーを登録してください"}</small><input type="file" id="recFile" accept="video/*,image/*" multiple></label>
-    <div id="recStatus" class="note" style="margin:8px 2px 0"></div>
+    <label class="filepick${state.rec && state.rec.busy ? " busy" : ""}" id="recPick"><span class="fi">🎬</span>録画した動画（またはスクショ）を選ぶ<small>${DB.settings.geminiKey ? "1か月分を1本の録画にまとめてOK。重なって写った取引は自動で1件にまとめます" : "⚠️ 先に設定画面でGemini APIキーを登録してください"}</small><input type="file" id="recFile" accept="video/*,image/*" multiple></label>
+    <div id="recStatus" class="note" style="margin:8px 2px 0">${(state.rec && state.rec.html) || ""}</div>
     <details class="more" style="margin-top:10px">
       <summary>📱 録画のしかた</summary>
       <ol class="howto">
@@ -2477,11 +2521,20 @@ function renderImport() {
   if ($("#recFile")) $("#recFile").onchange = async e => {
     const files = Array.from(e.target.files || []); if (!files.length) return;
     e.target.value = "";
-    const statusEl = $("#recStatus");
-    const setStatus = msg => { const el = $("#recStatus"); if (el) el.textContent = msg; };
     if (!DB.settings.geminiKey) { toast("設定画面でGemini APIキーを登録してください"); return; }
+    if (state.rec && state.rec.busy) { toast("いま読み取り中です。終わるまでお待ちください"); return; }
+    /* 進行状況は state に持ち、同期などで画面が描き直されても表示が消えないようにする */
+    const setRec = (html, busy) => {
+      state.rec = { html, busy };
+      const el = $("#recStatus"); if (el) el.innerHTML = html;
+      const pick = $("#recPick"); if (pick) pick.classList.toggle("busy", !!busy);
+    };
+    const setStatus = msg => setRec(esc(msg), true);
+    const errHtml = msg => '<span style="color:var(--minus);display:inline-block;max-width:520px;line-height:1.6">⚠️ ' + msg + "</span>";
     try {
+      setStatus("🔄 準備しています…");
       const { txs, frames } = await readPayHistoryMedia(files, setStatus);
+      recJob(null);
       const pays = txs.filter(x => !x.type || x.type === "payment");
       const skipped = txs.length - pays.length;
       const rows = pays.map(x => {
@@ -2489,19 +2542,26 @@ function renderImport() {
         const amt = numVal(x.amount);
         return (d && amt > 0) ? { ym: d.ym, day: d.day, time: x.time || "", label: (x.store || "楽天ペイ利用").trim(), amount: amt } : null;
       }).filter(Boolean).sort((a, b) => (a.ym + String(a.day).padStart(2, "0") + a.time).localeCompare(b.ym + String(b.day).padStart(2, "0") + b.time));
-      if (!rows.length) { setStatus(`⚠️ ${frames}コマを読み取りましたが、支払いの取引が見つかりませんでした。履歴画面が写っているか確認してください。`); return; }
+      if (!rows.length) { setRec(errHtml(esc(`${frames}コマを読み取りましたが、支払いの取引が見つかりませんでした。楽天ペイの履歴画面が写っているか確認してください。`)), false); return; }
+      state.impTab = "pay";
       state.impRows = rows.map(r => ({ ...r, id: uid(), fromRec: true, cat: guessCat(r.label) || "other", checked: true, guessed: guessCat(r.label) || "other" }));
       markDups();
       const nDup = state.impRows.filter(r => r.dup).length;
-      setStatus(`✅ ${frames}コマから${rows.length}件の支払いを読み取りました` + (nDup ? `（うち${nDup}件は登録済み）` : "") + (skipped ? `。チャージ・ポイント等の${skipped}件は除外しました` : "") + "。下の一覧で金額と店名を確認してください。");
-      renderPreview();
-      const pv = $("#impPreview"); if (pv) pv.scrollIntoView({ behavior: "smooth", block: "start" });
+      setRec(esc(`✅ ${frames}コマから${rows.length}件の支払いを読み取りました` + (nDup ? `（うち${nDup}件は登録済み）` : "") + (skipped ? `。チャージ・ポイント等の${skipped}件は除外しました` : "") + "。下の一覧で金額と店名を確認してください。"), false);
+      if (state.view === "import") {
+        renderImport();   // 途中で別のタブに切り替えていても、楽天ペイのタブで結果を表示する
+        const pv = $("#impPreview"); if (pv) pv.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        toast(`楽天ペイの読み取りが終わりました（${rows.length}件）。「取込」画面で確認してください`);
+      }
     } catch (err) {
-      if (err && err.noKey) { setStatus(""); toast("設定画面でGemini APIキーを登録してください"); }
-      else if (statusEl) {
+      recJob(null);
+      if (err && err.noKey) { setRec("", false); toast("設定画面でGemini APIキーを登録してください"); }
+      else {
         const msg = (err && err.message) || "読み取りに失敗しました";
         const tip = /動画/.test(msg) ? "<br>お手数ですが、この画面のスクリーンショットをClaudeに送ってください。急ぎの場合は、履歴画面のスクショを複数枚まとめて選んでも取り込めます。" : "";
-        $("#recStatus").innerHTML = '<span style="color:var(--minus);display:inline-block;max-width:520px;line-height:1.6">⚠️ ' + esc(msg) + tip + "</span>";
+        setRec(errHtml(esc(msg) + tip), false);
+        if (state.view !== "import") toast("楽天ペイの読み取りに失敗しました。「取込」画面で内容を確認してください");
       }
     }
   };
@@ -3053,7 +3113,7 @@ function wireTips() {
 }
 
 /* ============================================================ SETTINGS ============================================================ */
-const APP_VERSION = "2.5";
+const APP_VERSION = "2.6";
 function getTheme() { try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; } }
 const THEME_KEY = "kakeibo-theme";
 function applyTheme(t) {
@@ -3469,6 +3529,16 @@ $("#fab").innerHTML = svg("plus", 22) + "<span>支出を追加</span>";
 $("#fab").onclick = () => openAddSheet();
 $("#syncBadge").onclick = () => { if (fbAuthReady && !fbUser) fbSignIn(); else go("settings"); };
 render();
+(function checkInterruptedRec() {
+  let j = null;
+  try { j = JSON.parse(localStorage.getItem(REC_JOB_KEY) || "null"); } catch (e) {}
+  if (!j) return;
+  recJob(null);
+  if (!j.at || Date.now() - j.at > 30 * 60000) return;
+  state.rec = { busy: false, html: '<span style="color:var(--minus);display:inline-block;max-width:520px;line-height:1.6">⚠️ ' +
+    esc(`前回の読み取りが「${j.stage}」の途中で止まり、ページが再読み込みされました。動画が長い・大きいと、スマホのメモリが足りなくなることがあります。録画を短く（半月分ずつなど）分けて、もう一度お試しください。`) + "</span>" };
+  go("import", { impTab: "pay", impRows: [] });
+})();
 if (loadFirebaseConfig() && !inArtifact) {
   fbInit();
   if (importedFromLink) toast("同期の設定を読み込みました。Googleでログインしてください");
