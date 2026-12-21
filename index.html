@@ -535,6 +535,9 @@ const DEFAULT_CATS = [
   { id: "kids",    name: "子育て",     color: "#d55181" },
   { id: "med",     name: "医療・健康", color: "#199e70" },
   { id: "social",  name: "交際費",     color: "#c98500" },
+  { id: "eatout",  name: "外食費",     color: "#f08c2e", icon: "🍽️" },
+  { id: "furn",    name: "家具家電",   color: "#7a5c3e", icon: "🛋️" },
+  { id: "cloth",   name: "衣料品",     color: "#b05fc4", icon: "👕" },
   { id: "special", name: "特別支出",   color: "#9085e9" },
   { id: "legacy",  name: "過去データ", color: "#a8a69e" },
   { id: "other",   name: "その他",     color: "#898781" }
@@ -542,7 +545,10 @@ const DEFAULT_CATS = [
 
 /* ---------- built-in categorization keywords ---------- */
 const KW = [
-  ["food",  ["スーパー","マルエツ","イオン","西友","セイユー","ヨーク","ベイシア","ヤオコー","カスミ","ライフ","オーケー","業務スーパー","セブン-イレブン","セブンイレブン","セブン","ローソン","ファミリーマート","ファミマ","ミニストップ","マクドナルド","モス","吉野家","すき家","松屋","ガスト","サイゼリヤ","くら寿司","スシロー","はま寿司","丸亀","ケンタッキー","スターバックス","スタバ","ドトール","タリーズ","コメダ","パン","ベーカリー","弁当","UBER EATS","ウーバーイーツ","出前館","食品"]],
+  ["eatout", ["マクドナルド","モスバーガー","吉野家","すき家","松屋","なか卯","ガスト","バーミヤン","ジョナサン","デニーズ","ココス","サイゼリヤ","びっくりドンキー","くら寿司","スシロー","はま寿司","かっぱ寿司","丸亀","はなまる","ケンタッキー","ミスタードーナツ","ミスド","スターバックス","スタバ","ドトール","タリーズ","コメダ","サーティワン","鳥貴族","CoCo壱","ココイチ","大戸屋","やよい軒","リンガーハット","餃子の王将","日高屋","UBER EATS","ウーバーイーツ","出前館","WOLT","レストラン","食堂","居酒屋","ラーメン","焼肉","寿司","そば","うどん","カフェ","CAFE","珈琲","COFFEE"]],
+  ["furn",  ["ヤマダ電機","ヤマダデンキ","ビックカメラ","ヨドバシ","ケーズデンキ","エディオン","ノジマ","ジョーシン","上新電機","コジマ","IKEA","イケア","大塚家具","家具","家電","電器"]],
+  ["cloth", ["ユニクロ","UNIQLO","ジーユー","しまむら","アベイル","ZARA","H&M","ワークマン","ABCマート","ABC-MART","洋服の青山","AOKI","アオキ","ライトオン","グローバルワーク","無印良品 衣料","ZOZOTOWN","ゾゾタウン","衣料","洋服","靴"]],
+  ["food",  ["スーパー","マルエツ","イオン","西友","セイユー","ヨーク","ベイシア","ヤオコー","カスミ","ライフ","オーケー","業務スーパー","セブン-イレブン","セブンイレブン","セブン","ローソン","ファミリーマート","ファミマ","ミニストップ","パン","ベーカリー","弁当","食品"]],
   ["gas",   ["ENEOS","エネオス","出光","IDEMITSU","コスモ石油","コスモセキユ","シェル","SHELL","APOLLO","アポロ","宇佐美","キグナス","SS","ガソリン"]],
   ["daily", ["ウエルシア","マツモトキヨシ","マツキヨ","ツルハ","スギ薬局","サンドラッグ","ココカラ","クリエイト","ドラッグ","カインズ","コーナン","ビバホーム","DCM","ダイソー","セリア","キャンドゥ","ニトリ","無印良品","ホームセンター","薬局"]],
   ["subsc", ["NETFLIX","ネットフリックス","HULU","SPOTIFY","APPLE MUSIC","YOUTUBE","AMAZON PRIME","AMAZONプライム","ICLOUD","DAZN","U-NEXT","ABEMA","ダウンタウン","DISNEY","アドビ","ADOBE","GOOGLE ONE","OPENAI","CLAUDE","ジム","会費"]],
@@ -563,9 +569,13 @@ const OLD_GMAIL_QUERIES = [
 /* 楽天ペイの決済通知メールの送信元のみ。rakuten.co.jp全体にすると広告メルマガが混ざるので不可。
    楽天カードの利用分はe-NAVIのCSV取込を使う運用のため、カード速報メールもあえて含めない（二重計上防止） */
 const DEFAULT_GMAIL_QUERY = "from:(pay.rakuten.co.jp OR checkout.rakuten.co.jp)";
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+/* 2026-12時点で無料枠があり、画像入力・JSON出力に対応する最新の安定版（gemini-2.5-flashは2026-12-01に廃止） */
+const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+/* 既定モデルが使えないときの予備。いずれも無料枠ありのモデルのみ（有料専用のProやGemini 4 Carbon/Neonは入れない） */
+const GEMINI_FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3-flash-preview", "gemini-3.5-flash-lite"];
 /* gemini-2.0-flash等の旧モデルはGoogle側で廃止済み（無料枠0でエラーになる）ため自動で置き換える */
-const DEPRECATED_GEMINI_MODELS = ["gemini-2.0-flash", "gemini-2.0-flash-001", "gemini-1.5-flash", "gemini-1.5-flash-001", "gemini-1.5-pro", "gemini-1.5-pro-001", "gemini-1.0-pro"];
+const DEPRECATED_GEMINI_MODELS = ["gemini-2.0-flash", "gemini-2.0-flash-001", "gemini-2.0-flash-lite", "gemini-1.5-flash", "gemini-1.5-flash-001", "gemini-1.5-pro", "gemini-1.5-pro-001", "gemini-1.0-pro",
+  "gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.5-flash-lite", "gemini-3-pro-preview", "gemini-3-flash-preview", "gemini-3.1-flash-lite-preview", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.7-flash"];
 const inArtifact = !!(window.claude && (window.claude.downloads || window.claude.mcp));
 
 /* ---------- blank starting state ---------- */
@@ -599,7 +609,22 @@ function migrate() {
   // 旧Gmail検索条件（キーワードでヒットしない／広告が混ざる）を新形式に置き換え
   if (!s.gmailQuery || OLD_GMAIL_QUERIES.includes(s.gmailQuery)) { s.gmailQuery = DEFAULT_GMAIL_QUERY; save(); }
   // 廃止されたGeminiモデル名（無料枠0でエラーになる）を現行モデルに置き換え
-  if (s.geminiModel && DEPRECATED_GEMINI_MODELS.includes(s.geminiModel)) { s.geminiModel = DEFAULT_GEMINI_MODEL; save(); }
+  /* ここでsave()するとupdatedAtが新しくなり、古いデータの端末が起動時にクラウドの新しいデータを上書きしかねない。
+     移行はメモリ上（とこの端末のlocalStorage）だけで行い、クラウドへは次に実際の編集をしたときに一緒に保存する */
+  let touched = false;
+  if (s.geminiModel && DEPRECATED_GEMINI_MODELS.includes(s.geminiModel)) { s.geminiModel = DEFAULT_GEMINI_MODEL; touched = true; }
+  /* v2.1：カテゴリ「外食費」「家具家電」「衣料品」を追加（1回だけ。あとでユーザーが削除しても復活させない） */
+  if (Array.isArray(s.categories) && !s.catsAdded21) {
+    ["eatout", "furn", "cloth"].forEach(id => {
+      if (s.categories.some(c => c.id === id)) return;
+      const def = DEFAULT_CATS.find(c => c.id === id);
+      let at = s.categories.findIndex(c => c.id === "special" || c.id === "legacy" || c.id === "other");
+      if (at < 0) at = s.categories.length;
+      s.categories.splice(at, 0, { ...def });
+    });
+    s.catsAdded21 = true; touched = true;
+  }
+  if (touched) { try { localStorage.setItem(LS_KEY, JSON.stringify(DB)); } catch (e) {} }
   /* 支出をタップして編集するにはidが必要。idの無い古いデータにはメモリ上で付与する（次の保存時に一緒に保存される） */
   Object.values(DB.months || {}).forEach(m => (m && m.expenses || []).forEach(e => { if (e && !e.id) e.id = uid(); }));
 }
@@ -684,7 +709,7 @@ const ICON = {
 const svg = (name, size) => `<svg class="ico" viewBox="0 0 24 24" width="${size || 22}" height="${size || 22}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name] || ""}</svg>`;
 
 /* カテゴリのアイコン（絵文字）。ユーザーが設定画面で変えた場合は category.icon を優先 */
-const CAT_ICONS = { food: "🍙", loan: "🏠", util: "💡", water: "🚰", comm: "📱", schol: "🎓", gas: "⛽", daily: "🧴", subsc: "🔁", fun: "🎮", insur: "🛡️", kids: "🧸", med: "💊", social: "🎁", special: "✨", legacy: "🗄️", other: "📦" };
+const CAT_ICONS = { food: "🍙", loan: "🏠", util: "💡", water: "🚰", comm: "📱", schol: "🎓", gas: "⛽", daily: "🧴", subsc: "🔁", fun: "🎮", insur: "🛡️", kids: "🧸", med: "💊", social: "🎁", eatout: "🍽️", furn: "🛋️", cloth: "👕", special: "✨", legacy: "🗄️", other: "📦" };
 const catIcon = c => (c && c.icon) || CAT_ICONS[c && c.id] || "🏷️";
 const userCats = () => DB.settings.categories.filter(c => c.id !== "legacy");
 
@@ -1790,32 +1815,48 @@ async function callGeminiJSON(images, prompt) {
   if (!key) { const e = new Error("Gemini APIキーが未設定です"); e.noKey = true; throw e; }
   let model = DB.settings.geminiModel || DEFAULT_GEMINI_MODEL;
   if (DEPRECATED_GEMINI_MODELS.includes(model)) { model = DEFAULT_GEMINI_MODEL; DB.settings.geminiModel = model; save(); }
-  let res;
-  try {
-    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }, ...images.map(img => ({ inline_data: { mime_type: img.mimeType, data: img.base64 } }))] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0 }
-      })
-    });
-  } catch (err) {
-    throw new Error("通信できませんでした。GitHub Pagesで公開したURLから開いているか確認してください。");
-  }
-  if (!res.ok) {
-    const body = await res.json().catch(() => null);
-    const raw = (body && body.error && body.error.message) || ("Gemini APIエラー（" + res.status + "）");
-    console.error("Gemini API error:", raw);
-    if (res.status === 429 || /quota|RESOURCE_EXHAUSTED/i.test(raw)) {
-      throw Object.assign(new Error(`このAPIキーは「${model}」モデルの無料枠が0に設定されているようです。Google AI Studio（aistudio.google.com/apikey）でキーの発行し直し、または設定画面の詳細設定でモデル名を変更してお試しください。`), { rate: true, raw });
+  /* 指定モデルが廃止・名前違いで見つからないときは、無料枠のある予備モデルで自動的にやり直す */
+  const candidates = [model, ...GEMINI_FALLBACK_MODELS].filter((m, i, a) => a.indexOf(m) === i);
+  let lastErr = null;
+  for (const m of candidates) {
+    let res;
+    /* Gemini 3以降はtemperatureを既定値のまま使うようGoogleが推奨しているため、旧世代だけ0にする */
+    const genConfig = { responseMimeType: "application/json", ...(/^gemini-(1|2)\./.test(m) ? { temperature: 0 } : {}) };
+    try {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(key)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }, ...images.map(img => ({ inline_data: { mime_type: img.mimeType, data: img.base64 } }))] }],
+          generationConfig: genConfig
+        })
+      });
+    } catch (err) {
+      throw new Error("通信できませんでした。GitHub Pagesで公開したURLから開いているか確認してください。");
     }
-    throw new Error(raw);
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      const raw = (body && body.error && body.error.message) || ("Gemini APIエラー（" + res.status + "）");
+      console.error("Gemini API error (" + m + "):", raw);
+      if (res.status === 404 || /not found|is not supported|no longer available|deprecated/i.test(raw)) { lastErr = new Error(`モデル「${m}」が使えませんでした：${raw}`); continue; }
+      if (res.status === 429 || /quota|RESOURCE_EXHAUSTED/i.test(raw)) {
+        throw Object.assign(new Error(`AIの無料枠の利用回数の上限に達したようです（モデル「${m}」）。1分ほど待ってから、または翌日に再度お試しください。何度試しても続く場合は、Google AI Studio（aistudio.google.com/apikey）でAPIキーを発行し直してください。`), { rate: true, raw });
+      }
+      throw new Error(raw);
+    }
+    if (m !== model) { DB.settings.geminiModel = m; save(); }   // 使えたモデルを次回から使う
+    const data = await res.json();
+    const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+    const text = parts.filter(p => p && p.text && !p.thought).map(p => p.text).join("");
+    if (!text) throw new Error("読み取り結果が空でした");
+    try { return JSON.parse(text); }
+    catch (e) {
+      const mm = text.match(/\{[\s\S]*\}/);   // 念のため前後に余計な文字が付いた場合も拾う
+      if (mm) { try { return JSON.parse(mm[0]); } catch (e2) {} }
+      throw new Error("読み取り結果を解析できませんでした");
+    }
   }
-  const data = await res.json();
-  const text = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
-  if (!text) throw new Error("読み取り結果が空でした");
-  try { return JSON.parse(text); } catch (e) { throw new Error("読み取り結果を解析できませんでした"); }
+  throw lastErr || new Error("使えるGeminiモデルが見つかりませんでした");
 }
 async function callGeminiOCR(images) {
   /* images: [{base64, mimeType}, ...] — 1枚でも複数枚（裏表など）でもOK */
@@ -2966,7 +3007,7 @@ function wireTips() {
 }
 
 /* ============================================================ SETTINGS ============================================================ */
-const APP_VERSION = "2.1";
+const APP_VERSION = "2.2";
 function getTheme() { try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; } }
 const THEME_KEY = "kakeibo-theme";
 function applyTheme(t) {
@@ -3097,7 +3138,9 @@ function renderSettings() {
       <details class="more" style="margin-bottom:10px">
         <summary>詳細設定（検索条件・モデル名）</summary>
         <div class="field" style="margin-top:8px"><label>Gmail検索条件</label><textarea id="setGmQuery" style="min-height:60px;font-size:12px">${esc(s.gmailQuery || DEFAULT_GMAIL_QUERY)}</textarea></div>
-        <div class="field" style="margin-top:8px"><label>Geminiモデル名</label><input type="text" id="setGeminiModel" value="${esc(s.geminiModel || DEFAULT_GEMINI_MODEL)}" style="width:220px"></div>
+        <div class="field" style="margin-top:8px"><label>Geminiモデル名</label><input type="text" id="setGeminiModel" list="geminiModels" value="${esc(s.geminiModel || DEFAULT_GEMINI_MODEL)}" style="width:220px">
+          <datalist id="geminiModels">${GEMINI_FALLBACK_MODELS.map(m => `<option value="${m}">`).join("")}</datalist></div>
+        <div class="note" style="margin-top:4px">通常は変更不要です（推奨：${DEFAULT_GEMINI_MODEL}＝無料枠で使える最新の安定版）。指定したモデルが使えないときは、無料枠のある別のモデルで自動的にやり直します。</div>
       </details>
       <div class="frow">
         <button type="button" class="btn" id="apiSave">保存</button>
