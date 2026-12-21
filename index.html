@@ -1817,7 +1817,7 @@ async function callGeminiJSON(images, prompt) {
   if (DEPRECATED_GEMINI_MODELS.includes(model)) { model = DEFAULT_GEMINI_MODEL; DB.settings.geminiModel = model; save(); }
   /* 指定モデルが廃止・名前違いで見つからないときは、無料枠のある予備モデルで自動的にやり直す */
   const candidates = [model, ...GEMINI_FALLBACK_MODELS].filter((m, i, a) => a.indexOf(m) === i);
-  let lastErr = null;
+  let lastErr = null, busyErr = null;
   for (const m of candidates) {
     let res;
     /* Gemini 3以降はtemperatureを既定値のまま使うようGoogleが推奨しているため、旧世代だけ0にする */
@@ -1839,12 +1839,18 @@ async function callGeminiJSON(images, prompt) {
       const raw = (body && body.error && body.error.message) || ("Gemini APIエラー（" + res.status + "）");
       console.error("Gemini API error (" + m + "):", raw);
       if (res.status === 404 || /not found|is not supported|no longer available|deprecated/i.test(raw)) { lastErr = new Error(`モデル「${m}」が使えませんでした：${raw}`); continue; }
+      /* 混雑（503等）や1分あたりの回数制限（429）は一時的なもの。無料枠はモデルごとなので、まず別の無料モデルで試す */
+      if (res.status === 503 || res.status === 500 || res.status === 502 || res.status === 504 || /high demand|overloaded|UNAVAILABLE|try again later/i.test(raw)) {
+        busyErr = Object.assign(new Error("GoogleのAIが混み合っています。少し時間をおいてから、もう一度お試しください。"), { rate: true, busy: true, raw }); continue;
+      }
       if (res.status === 429 || /quota|RESOURCE_EXHAUSTED/i.test(raw)) {
-        throw Object.assign(new Error(`AIの無料枠の利用回数の上限に達したようです（モデル「${m}」）。1分ほど待ってから、または翌日に再度お試しください。何度試しても続く場合は、Google AI Studio（aistudio.google.com/apikey）でAPIキーを発行し直してください。`), { rate: true, raw });
+        busyErr = Object.assign(new Error(`AIの無料枠の利用回数の上限に達したようです（モデル「${m}」）。1分ほど待ってから、または翌日に再度お試しください。何度試しても続く場合は、Google AI Studio（aistudio.google.com/apikey）でAPIキーを発行し直してください。`), { rate: true, raw });
+        continue;
       }
       throw new Error(raw);
     }
-    if (m !== model) { DB.settings.geminiModel = m; save(); }   // 使えたモデルを次回から使う
+    /* 指定モデルが「存在しない」せいで別モデルを使ったときだけ、次回からそのモデルにする（混雑で一時的に代えた場合は戻す） */
+    if (m !== model && !busyErr) { DB.settings.geminiModel = m; save(); }
     const data = await res.json();
     const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
     const text = parts.filter(p => p && p.text && !p.thought).map(p => p.text).join("");
@@ -1856,7 +1862,7 @@ async function callGeminiJSON(images, prompt) {
       throw new Error("読み取り結果を解析できませんでした");
     }
   }
-  throw lastErr || new Error("使えるGeminiモデルが見つかりませんでした");
+  throw busyErr || lastErr || new Error("使えるGeminiモデルが見つかりませんでした");
 }
 async function callGeminiOCR(images) {
   /* images: [{base64, mimeType}, ...] — 1枚でも複数枚（裏表など）でもOK */
@@ -2094,11 +2100,11 @@ async function readPayHistoryMedia(files, onStatus) {
   for (let i = 0; i < chunks.length; i++) {
     let r = null;
     for (let attempt = 0; ; attempt++) {
-      onStatus(`🤖 AIが読み取っています…（${i + 1}/${chunks.length}）※${images.length}コマ` + (attempt ? `　混み合っているため再試行中（${attempt}回目）` : ""));
+      onStatus(`🤖 AIが読み取っています…（${i + 1}/${chunks.length}）※${images.length}コマ` + (attempt ? `　AIが混み合っているため、待ってから再試行中（${attempt}/4回目）` : ""));
       try { r = await callGeminiPayHistoryOCR(chunks[i]); break; }
       catch (err) {
         /* 無料枠の「1分あたりの回数制限」に当たったときは少し待ってやり直す */
-        if (err && err.rate && attempt < 3) { await new Promise(res => setTimeout(res, 20000 * (attempt + 1))); continue; }
+        if (err && err.rate && attempt < 4) { await new Promise(res => setTimeout(res, 15000 * (attempt + 1))); continue; }
         throw err;
       }
     }
@@ -3037,7 +3043,7 @@ function wireTips() {
 }
 
 /* ============================================================ SETTINGS ============================================================ */
-const APP_VERSION = "2.3";
+const APP_VERSION = "2.4";
 function getTheme() { try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; } }
 const THEME_KEY = "kakeibo-theme";
 function applyTheme(t) {
