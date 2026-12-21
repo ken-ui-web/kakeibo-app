@@ -388,6 +388,16 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);flex:none
 .mini-table tbody tr.click:hover{background:var(--surface2)}
 
 /* settings */
+.recat-g{margin:6px 0 10px}
+.recat-gh{display:flex;align-items:center;gap:10px;padding:10px 2px 6px;font-weight:800;font-size:14px;border-bottom:1px solid var(--line);position:sticky;top:-1px;background:var(--surface);z-index:1}
+.recat-gh .note{margin-left:auto}
+.recat-row{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid var(--hairline);font-size:13px;cursor:pointer}
+.recat-row .rc-d{width:4.6em;flex:none;color:var(--ink2)}
+.recat-row .rc-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.recat-row .rc-l small{display:block;color:var(--ink2);font-size:11px;margin-top:1px;opacity:.8}
+.recat-row .rc-a{flex:none;font-weight:700}
+.recat-foot{position:sticky;bottom:-1px;background:var(--surface);padding:10px 0 4px}
+.recat-foot .btn{width:100%}
 .set-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--hairline);flex-wrap:wrap}
 .set-row:last-child{border-bottom:0}
 .cat-dot{width:12px;height:12px;border-radius:4px;flex:none}
@@ -3043,7 +3053,7 @@ function wireTips() {
 }
 
 /* ============================================================ SETTINGS ============================================================ */
-const APP_VERSION = "2.4";
+const APP_VERSION = "2.5";
 function getTheme() { try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; } }
 const THEME_KEY = "kakeibo-theme";
 function applyTheme(t) {
@@ -3051,6 +3061,92 @@ function applyTheme(t) {
   if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
   else document.documentElement.removeAttribute("data-theme");
 }
+/* ---------- 過去の支出を新しいカテゴリ（外食費・家具家電・衣料品）へ振り分け直す ---------- */
+const RECAT_TARGETS = ["eatout", "furn", "cloth"];
+/* 学習済みルールは見ず、組み込みキーワードだけで新カテゴリを判定する（「マクドナルド→食費」のような古い学習を上書きするため） */
+function newCatByKeyword(label) {
+  if (!label) return null;
+  const L = norm(label);
+  for (const [cat, words] of KW) {
+    if (!RECAT_TARGETS.includes(cat)) continue;
+    if (words.some(w => L.includes(norm(w)))) return cat;
+  }
+  return null;
+}
+function recatCandidates() {
+  const exists = new Set(DB.settings.categories.map(c => c.id));
+  const out = [];
+  Object.keys(DB.months || {}).forEach(ym => {
+    const m = DB.months[ym];
+    (m && m.expenses || []).forEach(e => {
+      if (!e || e.cat === "legacy" || CHARGE_RE.test(e.label || "")) return;
+      const to = newCatByKeyword(e.label);
+      if (to && exists.has(to) && e.cat !== to) out.push({ ym, e, to });
+    });
+  });
+  const key = x => x.ym + String(x.e.day).padStart(2, "0");
+  return out.sort((a, b) => RECAT_TARGETS.indexOf(a.to) - RECAT_TARGETS.indexOf(b.to) || key(b).localeCompare(key(a)));
+}
+function openRecatSheet() {
+  const list = recatCandidates();
+  const catById = id => DB.settings.categories.find(c => c.id === id);
+  const catName = id => { const c = catById(id); return c ? c.name : "（不明）"; };
+  if (!list.length) { toast("新しいカテゴリへ移せる過去の支出は見つかりませんでした"); return; }
+  const checked = list.map(() => true);
+  const groups = RECAT_TARGETS.filter(t => list.some(x => x.to === t));
+  const body = `
+    <div class="note" style="margin-bottom:6px">店名から判断して、<b>外食費・家具家電・衣料品</b>へ移せそうな過去の支出です。移したくない行はチェックを外してから「移す」を押してください（あとから「元に戻す」もできます）。</div>
+    ${groups.map(t => `
+      <div class="recat-g">
+        <label class="recat-gh"><input type="checkbox" class="rcAll" data-t="${t}" checked><span>${esc(catIcon(catById(t)))} ${esc(catName(t))}へ</span><span class="note num">${list.filter(x => x.to === t).length}件</span></label>
+        ${list.map((x, i) => x.to !== t ? "" : `
+        <label class="recat-row"><input type="checkbox" class="rcOne" data-i="${i}" checked>
+          <span class="rc-d num">${x.ym.slice(2).replace("-", "/")}/${x.e.day}</span>
+          <span class="rc-l">${esc(x.e.label)}<small>${esc(catName(x.e.cat))} → ${esc(catName(t))}</small></span>
+          <span class="rc-a num">${yen(amtOf(x.e))}</span></label>`).join("")}
+      </div>`).join("")}
+    <div class="recat-foot"><button type="button" class="btn" id="rcApply"></button></div>`;
+  openSheet("過去の支出を新しいカテゴリへ", body, panel => {
+    const upd = () => {
+      const n = checked.filter(Boolean).length;
+      const b = $("#rcApply", panel); b.textContent = `選択した${n}件を移す`; b.disabled = !n;
+      groups.forEach(t => {
+        const all = $(`.rcAll[data-t="${t}"]`, panel);
+        const idx = list.map((x, i) => x.to === t ? i : -1).filter(i => i >= 0);
+        all.checked = idx.every(i => checked[i]);
+        all.indeterminate = !all.checked && idx.some(i => checked[i]);
+      });
+    };
+    $$(".rcOne", panel).forEach(cb => cb.onchange = () => { checked[+cb.dataset.i] = cb.checked; upd(); });
+    $$(".rcAll", panel).forEach(cb => cb.onchange = () => {
+      list.forEach((x, i) => { if (x.to === cb.dataset.t) checked[i] = cb.checked; });
+      $$(".rcOne", panel).forEach(o => { if (list[+o.dataset.i].to === cb.dataset.t) o.checked = cb.checked; });
+      upd();
+    });
+    $("#rcApply", panel).onclick = () => {
+      const sel = list.filter((x, i) => checked[i]);
+      if (!sel.length) return;
+      const prevCats = sel.map(x => [x.e, x.e.cat]);
+      /* 同じ店名を古いカテゴリに振り分ける学習ルールが残っていると、今後の取り込みでまた古いカテゴリになるので一緒に直す */
+      const prevRules = [];
+      (DB.settings.rules || []).forEach(r => {
+        const hit = sel.find(x => r.kw && norm(x.e.label).includes(norm(r.kw)) && r.cat === x.e.cat);
+        if (hit) { prevRules.push([r, r.cat]); r.cat = hit.to; }
+      });
+      sel.forEach(x => { x.e.cat = x.to; });
+      save();
+      closeSheet();
+      render();
+      toast(`${sel.length}件を新しいカテゴリへ移しました` + (prevRules.length ? `（分類ルール${prevRules.length}件も更新）` : ""), { undo: () => {
+        prevCats.forEach(([e, c]) => { e.cat = c; });
+        prevRules.forEach(([r, c]) => { r.cat = c; });
+        save(); render(); toast("元に戻しました");
+      } });
+    };
+    upd();
+  });
+}
+
 function renderSettings() {
   const s = DB.settings;
   const B = budgets();
@@ -3151,6 +3247,10 @@ function renderSettings() {
         <input type="text" id="newCatIcon" class="emoji-in" placeholder="🏷️" maxlength="4">
         <input type="text" id="newCatName" placeholder="新しいカテゴリ名" style="flex:1;min-width:120px">
         <button type="button" class="btn mini" id="addCat">追加</button>
+      </div>
+      <div class="frow" style="margin-top:14px;border-top:1px solid var(--hairline);padding-top:12px">
+        <button type="button" class="btn ghost mini" id="recatBtn">🔁 過去の支出を新しいカテゴリへ振り分け直す</button>
+        <span class="note">外食費・家具家電・衣料品の店を、一覧で確認してから移せます</span>
       </div>
     </div>
     ${s.rules && s.rules.length ? `
@@ -3271,6 +3371,7 @@ function renderSettings() {
     if (!v) { inp.value = c.name; return; }
     c.name = v; save(); toast("カテゴリ名を変更しました");
   });
+  if ($("#recatBtn")) $("#recatBtn").onclick = openRecatSheet;
   $("#addCat").onclick = () => {
     const name = $("#newCatName").value.trim();
     if (!name) { toast("カテゴリ名を入力してください"); return; }
