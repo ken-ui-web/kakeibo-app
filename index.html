@@ -359,6 +359,9 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);flex:none
 .pv-table select{padding:6px 8px;font-size:12.5px;border-radius:9px;max-width:120px}
 .dup{opacity:.45}
 .scrollx{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.imp-sec-h{font-size:14px;font-weight:800;color:var(--ink);margin:4px 2px 6px}
+.howto{margin:8px 0 8px;padding-left:1.4em;font-size:13px;line-height:1.75;color:var(--ink2)}
+.howto li{margin-bottom:4px}
 .filepick{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;border:2px dashed var(--line);border-radius:16px;padding:22px 14px;text-align:center;cursor:pointer;background:var(--surface2);color:var(--ink2);font-size:13px;font-weight:700;transition:border-color .15s}
 .filepick:hover{border-color:var(--accent);color:var(--accent)}
 .filepick .fi{font-size:28px;line-height:1.2}
@@ -1418,7 +1421,7 @@ function openAddSheet(preset) {
       </div>
       <div class="imp-shortcuts">明細から自動で取り込む：
         <button type="button" class="chip" data-imp="csv">💳 楽天カード</button>
-        <button type="button" class="chip" data-imp="pay">📩 楽天ペイ</button>
+        <button type="button" class="chip" data-imp="pay">📱 楽天ペイ</button>
         <button type="button" class="chip" data-imp="payslip">📷 給与明細</button>
       </div>
     </form>`, panel => {
@@ -1805,7 +1808,7 @@ async function callGeminiJSON(images, prompt) {
     const raw = (body && body.error && body.error.message) || ("Gemini APIエラー（" + res.status + "）");
     console.error("Gemini API error:", raw);
     if (res.status === 429 || /quota|RESOURCE_EXHAUSTED/i.test(raw)) {
-      throw new Error(`このAPIキーは「${model}」モデルの無料枠が0に設定されているようです。Google AI Studio（aistudio.google.com/apikey）でキーの発行し直し、または設定画面の詳細設定でモデル名を変更してお試しください。`);
+      throw Object.assign(new Error(`このAPIキーは「${model}」モデルの無料枠が0に設定されているようです。Google AI Studio（aistudio.google.com/apikey）でキーの発行し直し、または設定画面の詳細設定でモデル名を変更してお試しください。`), { rate: true, raw });
     }
     throw new Error(raw);
   }
@@ -1831,6 +1834,210 @@ async function callGeminiCardOCR(images) {
 {"transactions":[{"date":"YYYY-MM-DD","store":"利用店名","amount":利用金額(数値)}]}
 表の列は「利用日、利用店名、利用者、支払方法、利用金額、手数料/利息、支払総額、当月請求額、翌月繰越残高」の順です。amountには必ず「利用金額」の列の数値を使い、手数料・支払総額・当月請求額・翌月繰越残高は含めないでください。金額はカンマや円記号を除いた数値にしてください。合計金額や請求金額の行、注意書き、支払予定表など個々の取引でない行は含めないでください。取引が1件も見つからない場合はtransactionsを空配列にしてください。`;
   return callGeminiJSON(images, prompt);
+}
+
+/* ---------- 楽天ペイアプリ「履歴」画面の画面録画・スクショ読み取り ----------
+   楽天ペイの決済通知メールは楽天側で2026-10-26から停止されたため、アプリの履歴画面を録画して読ませる。
+   動画をそのままGeminiに送ると数十MBになり送れないことが多いので、ブラウザ内で静止画を切り出し、
+   画面が変わったコマだけをJPEGにして送る（iPhoneの画面収録＝HEVCでも、そのiPhoneのSafariならデコードできる） */
+const REC_MAX_FRAMES = 90, REC_CHUNK = 12, REC_WIDTH = 720;
+function drawToJpeg(src, w, h) {
+  const scale = Math.min(1, REC_WIDTH / w);
+  const c = document.createElement("canvas");
+  c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+  c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+  return { base64: c.toDataURL("image/jpeg", 0.72).split(",")[1], mimeType: "image/jpeg" };
+}
+/* 画面中央の帯（上下の固定ヘッダー・タブバーを除く）を 32×96 のグレースケールに縮めた「指紋」 */
+const SIG_W = 32, SIG_H = 96;
+function frameSignature(src, w, h) {
+  const c = document.createElement("canvas");
+  c.width = SIG_W; c.height = SIG_H;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  const y0 = Math.round(h * 0.12), bh = Math.round(h * 0.78);
+  ctx.drawImage(src, 0, y0, w, bh, 0, 0, SIG_W, SIG_H);
+  const d = ctx.getImageData(0, 0, SIG_W, SIG_H).data;
+  const g = new Float32Array(SIG_W * SIG_H);
+  for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10;
+  return g;
+}
+/* 前の指紋から何行ぶんスクロールしたかを推定する。{shift: 行数(下へ正), diff: 一致の悪さ 0〜255} */
+function estimateShift(prev, cur) {
+  let best = { shift: 0, diff: 255 };
+  const maxS = SIG_H - 16;
+  for (let s = -maxS; s <= maxS; s++) {
+    const n = SIG_H - Math.abs(s);
+    let sum = 0;
+    for (let y = 0; y < n; y++) {
+      const py = s >= 0 ? y + s : y, cy = s >= 0 ? y : y - s;
+      const po = py * SIG_W, co = cy * SIG_W;
+      for (let x = 0; x < SIG_W; x++) sum += Math.abs(prev[po + x] - cur[co + x]);
+    }
+    const diff = sum / (n * SIG_W);
+    /* 同じような行が並ぶ履歴画面では複数の位置で一致しうるので、わずかな差なら大きい方のずれを採る（コマを多めに残す側に倒す） */
+    if (diff < best.diff - 0.5 || (Math.abs(diff - best.diff) <= 0.5 && Math.abs(s) > Math.abs(best.shift))) best = { shift: s, diff };
+  }
+  return best;
+}
+function waitEvent(el, ev, ms) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => { el.removeEventListener(ev, on); reject(new Error("timeout")); }, ms);
+    const on = () => { clearTimeout(t); el.removeEventListener(ev, on); resolve(); };
+    el.addEventListener(ev, on);
+  });
+}
+/* 残すコマを選ぶ係。最後に残したコマから画面の約3分の1以上スクロールしたら残す。
+   止まっている間のコマは捨て、どのコマも前のコマと重なるようにして取りこぼしを防ぐ */
+function makeFramePicker(video, w, h) {
+  const frames = [];
+  let keptSig = null, keptAt = 0, lastSample = null;
+  return {
+    frames,
+    offer(t) {
+      const sig = frameSignature(video, w, h);
+      let keep = false;
+      if (!keptSig) keep = true;
+      else {
+        const m = estimateShift(keptSig, sig);
+        if (m.diff > 14) keep = true;                               // 画面が切り替わった（タブ移動・詳細を開いた等）
+        else if (Math.abs(m.shift) >= SIG_H * 0.33) keep = true;    // 十分スクロールした
+        else if (m.diff > 4 && t - keptAt >= 1.2) keep = true;      // 推定が外れてもコマが空きすぎないように
+      }
+      if (keep) { keptSig = sig; keptAt = t; frames.push(drawToJpeg(video, w, h)); lastSample = null; }
+      else lastSample = sig;
+    },
+    /* 最後の画面（一番下の取引）を必ず含める。呼ぶときは動画が最後のコマを表示していること */
+    finish() {
+      if (lastSample && keptSig) {
+        const m = estimateShift(keptSig, lastSample);
+        if (m.shift !== 0 || m.diff > 8) frames.push(drawToJpeg(video, w, h));
+      }
+      return frames;
+    }
+  };
+}
+/* シークで1コマずつ見る（mp4/mov など普通の録画ファイル向け）。シークが効かない動画なら false を返す */
+async function scanBySeeking(video, dur, picker, onProgress) {
+  const step = Math.max(0.3, dur / 400);
+  let fails = 0;
+  for (let t = 0; t <= dur + 1e-6; t += step) {
+    video.currentTime = Math.min(t, Math.max(0, dur - 0.05));
+    try { await waitEvent(video, "seeked", 3000); fails = 0; }
+    catch (e) { if (++fails >= 2) return false; continue; }
+    picker.offer(t);
+    if (onProgress) onProgress(Math.min(1, t / dur), picker.frames.length);
+  }
+  return true;
+}
+/* 再生しながら0.3秒ごとに見る（長さ不明・シークできない動画向けの予備手段） */
+async function scanByPlaying(video, dur, picker, onProgress) {
+  try { video.currentTime = 0; await waitEvent(video, "seeked", 3000); } catch (e) {}
+  video.playbackRate = 2;
+  await new Promise((resolve, reject) => {
+    let lastT = -1, lastMoveAt = Date.now(), lastSeenT = -1, done = false;
+    const end = () => { if (done) return; done = true; clearInterval(iv); video.pause(); resolve(); };
+    const tick = () => {
+      const t = video.currentTime;
+      if (t !== lastSeenT) { lastSeenT = t; lastMoveAt = Date.now(); }
+      if (t - lastT >= 0.3) {
+        lastT = t; picker.offer(t);
+        if (onProgress) onProgress(isFinite(dur) && dur > 0 ? Math.min(1, t / dur) : 0, picker.frames.length);
+      }
+      if (video.ended || Date.now() - lastMoveAt > 8000) end();      // 終了、または再生が止まったまま
+    };
+    const iv = setInterval(tick, 60);
+    video.addEventListener("ended", () => { tick(); end(); }, { once: true });
+    video.play().catch(err => { clearInterval(iv); reject(new Error("動画を再生できませんでした")); });
+  });
+}
+async function extractVideoFrames(file, onProgress) {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement("video");
+  video.muted = true; video.playsInline = true; video.preload = "auto"; video.src = url;
+  try {
+    try { await waitEvent(video, "loadeddata", 20000); }
+    catch (e) { throw new Error("この動画を読み込めませんでした。この端末では再生できない形式の可能性があります（iPhoneで録画した動画は、そのiPhoneから取り込んでください）"); }
+    const w = video.videoWidth, h = video.videoHeight;
+    if (!w || !h) throw new Error("動画の画面を読み取れませんでした");
+    const dur = video.duration;
+    let picker = makeFramePicker(video, w, h);
+    let ok = isFinite(dur) && dur > 0 && await scanBySeeking(video, dur, picker, onProgress);
+    if (!ok) { picker = makeFramePicker(video, w, h); await scanByPlaying(video, dur, picker, onProgress); }
+    const frames = picker.finish();
+    if (!frames.length) throw new Error("動画から画面を取り出せませんでした");
+    /* 多すぎる場合は均等に間引く（AIの無料枠と処理時間のため） */
+    if (frames.length > REC_MAX_FRAMES) {
+      const k = frames.length / REC_MAX_FRAMES;
+      return Array.from({ length: REC_MAX_FRAMES }, (_, i) => frames[Math.floor(i * k)]);
+    }
+    return frames;
+  } finally { video.removeAttribute("src"); video.load(); URL.revokeObjectURL(url); }
+}
+async function imageFileToJpeg(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return drawToJpeg(img, img.naturalWidth, img.naturalHeight);
+  } finally { URL.revokeObjectURL(url); }
+}
+async function callGeminiPayHistoryOCR(images) {
+  const today = new Date();
+  const todayStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+  const prompt = `これらは楽天ペイアプリの「履歴（利用履歴）」画面を、上から下へスクロールしながら撮った連続した画像です。隣り合う画像には同じ行が重なって写っています。写っている取引をすべて読み取り、次のJSON形式だけで出力してください。前置きや説明文、コードブロックの記号は不要です。
+{"transactions":[{"date":"YYYY-MM-DD","time":"HH:MM または null","store":"お店・支払先の名前","amount":金額(数値),"type":"payment|charge|refund|point|other"}]}
+ルール：
+- 複数の画像に重なって写っている同じ行は1回だけ出力してください（日付・時刻・店名・金額が同じ行は同じ取引です）。ただし、別の時刻に同じ店で同じ金額を払った取引は別々に出力してください。
+- type：お店などへの支払いは"payment"、楽天キャッシュへのチャージは"charge"、取消・返金は"refund"、ポイントの獲得・利用だけの行は"point"、それ以外は"other"。
+- amountは支払った金額（円）の正の数値で、カンマ・円記号・マイナス記号は付けないでください。獲得ポイント数は金額ではありません。
+- 画面に年が書かれていない場合は、今日（${todayStr}）より未来の日付にならないように年を補ってください。
+- 日付の見出しの下に複数の取引が並んでいる場合は、その見出しの日付を各取引に使ってください。
+- 途中で切れていて店名か金額が読めない行は出力しないでください。取引が1件もなければtransactionsを空配列にしてください。`;
+  return callGeminiJSON(images, prompt);
+}
+/* 分割して読ませた結果を結合する。分割の境目で同じ取引が両方に入ることがあるので、
+   同じキー（日付・時刻・店名・金額）の件数は「各グループで数えた件数の最大値」にする（本当に同じ取引が2回あった場合は残る） */
+function mergePayHistory(groups) {
+  const keyOf = t => [t.date, t.time || "", norm(t.store).replace(/[\s・\-－ー()（）]/g, ""), numVal(t.amount)].join("|");
+  const best = new Map();
+  groups.forEach(list => {
+    const cnt = new Map();
+    (list || []).forEach(t => { const k = keyOf(t); cnt.set(k, (cnt.get(k) || []).concat([t])); });
+    cnt.forEach((arr, k) => { if (!best.has(k) || best.get(k).length < arr.length) best.set(k, arr); });
+  });
+  return [...best.values()].flat();
+}
+async function readPayHistoryMedia(files, onStatus) {
+  const images = [];
+  for (const f of files) {
+    if (/^video\//.test(f.type) || /\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name)) {
+      const fr = await extractVideoFrames(f, (p, n) => onStatus(`🎬 動画から画面を切り出しています… ${Math.round(p * 100)}%（${n}コマ）`));
+      images.push(...fr);
+    } else {
+      onStatus(`🖼 画像を準備しています… ${images.length + 1}枚目`);
+      images.push(await imageFileToJpeg(f));
+    }
+  }
+  if (!images.length) throw new Error("読み取れる画面がありませんでした");
+  /* 境目の取引を取りこぼさないよう、1コマ重ねて分割する */
+  const chunks = [];
+  for (let i = 0; i < images.length; i += REC_CHUNK - 1) { chunks.push(images.slice(i, i + REC_CHUNK)); if (i + REC_CHUNK >= images.length) break; }
+  const results = [];
+  for (let i = 0; i < chunks.length; i++) {
+    let r = null;
+    for (let attempt = 0; ; attempt++) {
+      onStatus(`🤖 AIが読み取っています…（${i + 1}/${chunks.length}）※${images.length}コマ` + (attempt ? `　混み合っているため再試行中（${attempt}回目）` : ""));
+      try { r = await callGeminiPayHistoryOCR(chunks[i]); break; }
+      catch (err) {
+        /* 無料枠の「1分あたりの回数制限」に当たったときは少し待ってやり直す */
+        if (err && err.rate && attempt < 3) { await new Promise(res => setTimeout(res, 20000 * (attempt + 1))); continue; }
+        throw err;
+      }
+    }
+    results.push((r && r.transactions) || []);
+  }
+  return { txs: mergePayHistory(results), frames: images.length };
 }
 
 /* ============================================================ 夫婦間リアルタイム同期（Firebase） ============================================================ */
@@ -2004,7 +2211,7 @@ function pushToCloud(immediate) {
 function renderImport() {
   const tabs = [
     { id: "csv", label: "楽天カード", ic: "💳" },
-    { id: "pay", label: "楽天ペイ", ic: "📩" },
+    { id: "pay", label: "楽天ペイ", ic: "📱" },
     { id: "payslip", label: "給与明細", ic: "📷" }
   ];
   const t = state.impTab;
@@ -2021,8 +2228,23 @@ function renderImport() {
       <div style="margin-top:10px"><button type="button" class="btn" id="parseBtn">読み取る</button></div>
     </details>`;
   if (t === "pay") body = `
-    ${inArtifact ? '<div class="hint err">⚠️ Claude内のプレビューではGmail連携は動作しません。GitHub Pagesで公開したURLから開いてください。</div>' : ""}
-    <div class="hint">📩 <b>Gmailに届いた楽天ペイの決済通知メールを自動で探して取り込みます</b>。初回はGoogleのログイン画面が開き、読み取りの許可を求められます（設定画面でのクライアントID登録が必要です）。</div>
+    ${inArtifact ? '<div class="hint err">⚠️ Claude内のプレビューではGmail連携・AI読み取りは動作しません。GitHub Pagesで公開したURLから開いてください。</div>' : ""}
+    <div class="imp-sec-h">🎬 履歴の画面録画から取り込む</div>
+    <div class="note" style="margin:0 2px 10px">楽天ペイの決済通知メールは、楽天側で2026年10月26日から一時停止されています。そのあいだは、楽天ペイアプリの履歴画面を<b>画面録画</b>して読み込ませてください。AIが日付・お店・金額を読み取ります（スクリーンショットを複数枚まとめて選んでもOK）。</div>
+    <label class="filepick"><span class="fi">🎬</span>録画した動画（またはスクショ）を選ぶ<small>${DB.settings.geminiKey ? "1か月分を1本の録画にまとめてOK。重なって写った取引は自動で1件にまとめます" : "⚠️ 先に設定画面でGemini APIキーを登録してください"}</small><input type="file" id="recFile" accept="video/*,image/*" multiple></label>
+    <div id="recStatus" class="note" style="margin:8px 2px 0"></div>
+    <details class="more" style="margin-top:10px">
+      <summary>📱 録画のしかた</summary>
+      <ol class="howto">
+        <li><b>iPhone</b>：画面右上から下へスワイプ（コントロールセンター）→ ⏺ 画面収録をタップ<br><b>Android</b>：画面上から2回下へスワイプ（クイック設定）→「スクリーンレコード」</li>
+        <li>楽天ペイアプリを開き、左上のメニュー →「履歴」を開く</li>
+        <li>取り込みたい期間の最初の取引まで、<b>指でゆっくり下へスクロール</b>（勢いよく弾かず、1画面に1〜2秒くらいのペースで）</li>
+        <li>録画を止め、このアプリで「録画した動画を選ぶ」→ 写真アプリから選ぶ</li>
+      </ol>
+      <div class="note">・iPhoneで録画した動画は、そのiPhoneのこのアプリから取り込むのが確実です（PCでは開けない形式のことがあります）。<br>・すでに登録済みの取引は「重複」として自動でチェックが外れるので、前回と期間が重なっても大丈夫です。<br>・チャージやポイントだけの行は取り込みません。</div>
+    </details>
+    <div class="imp-sec-h" style="margin-top:22px">📩 決済通知メールから取り込む</div>
+    <div class="note" style="margin:0 2px 10px">メールの配信が再開したら、こちらで自動取り込みできます。初回はGoogleのログイン画面が開き、読み取りの許可を求められます（設定画面でのクライアントID登録が必要です）。</div>
     <div class="frow" style="margin-bottom:14px;align-items:flex-end">
       <div class="field"><label>取得する期間</label>
         <select id="gmRange">
@@ -2169,6 +2391,34 @@ function renderImport() {
     }
   };
 
+  if ($("#recFile")) $("#recFile").onchange = async e => {
+    const files = Array.from(e.target.files || []); if (!files.length) return;
+    e.target.value = "";
+    const statusEl = $("#recStatus");
+    const setStatus = msg => { const el = $("#recStatus"); if (el) el.textContent = msg; };
+    if (!DB.settings.geminiKey) { toast("設定画面でGemini APIキーを登録してください"); return; }
+    try {
+      const { txs, frames } = await readPayHistoryMedia(files, setStatus);
+      const pays = txs.filter(x => !x.type || x.type === "payment");
+      const skipped = txs.length - pays.length;
+      const rows = pays.map(x => {
+        const d = parseDateStr(x.date);
+        const amt = numVal(x.amount);
+        return (d && amt > 0) ? { ym: d.ym, day: d.day, time: x.time || "", label: (x.store || "楽天ペイ利用").trim(), amount: amt } : null;
+      }).filter(Boolean).sort((a, b) => (a.ym + String(a.day).padStart(2, "0") + a.time).localeCompare(b.ym + String(b.day).padStart(2, "0") + b.time));
+      if (!rows.length) { setStatus(`⚠️ ${frames}コマを読み取りましたが、支払いの取引が見つかりませんでした。履歴画面が写っているか確認してください。`); return; }
+      state.impRows = rows.map(r => ({ ...r, id: uid(), fromRec: true, cat: guessCat(r.label) || "other", checked: true, guessed: guessCat(r.label) || "other" }));
+      markDups();
+      const nDup = state.impRows.filter(r => r.dup).length;
+      setStatus(`✅ ${frames}コマから${rows.length}件の支払いを読み取りました` + (nDup ? `（うち${nDup}件は登録済み）` : "") + (skipped ? `。チャージ・ポイント等の${skipped}件は除外しました` : "") + "。下の一覧で金額と店名を確認してください。");
+      renderPreview();
+      const pv = $("#impPreview"); if (pv) pv.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (err) {
+      if (err && err.noKey) { setStatus(""); toast("設定画面でGemini APIキーを登録してください"); }
+      else if (statusEl) $("#recStatus").innerHTML = '<span style="color:var(--minus);display:inline-block;max-width:520px;line-height:1.6">⚠️ ' + esc((err && err.message) || "読み取りに失敗しました") + "</span>";
+    }
+  };
+
   if ($("#psPhoto")) $("#psPhoto").onchange = async e => {
     const files = Array.from(e.target.files || []); if (!files.length) return;
     const statusEl = $("#psPhotoStatus");
@@ -2207,7 +2457,8 @@ function renderImport() {
 function markDups() {
   state.impRows.forEach(r => {
     const m = DB.months[r.ym];
-    r.dup = !!(m && m.expenses.some(e => e.day === r.day && e.amount === r.amount && e.label === r.label));
+    /* 録画から読んだ店名はメール由来の表記と少し違うことがあるので、楽天ペイ由来の取引とは日付・金額だけで照合する */
+    r.dup = !!(m && m.expenses.some(e => e.day === r.day && e.amount === r.amount && (e.label === r.label || (r.fromRec && e.rakutenPay && !CHARGE_RE.test(e.label || "")))));
     if (r.dup) r.checked = false;
   });
 }
@@ -2715,7 +2966,7 @@ function wireTips() {
 }
 
 /* ============================================================ SETTINGS ============================================================ */
-const APP_VERSION = "2.0";
+const APP_VERSION = "2.1";
 function getTheme() { try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; } }
 const THEME_KEY = "kakeibo-theme";
 function applyTheme(t) {
