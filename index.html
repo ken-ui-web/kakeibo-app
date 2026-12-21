@@ -1962,8 +1962,9 @@ async function scanBySeeking(video, dur, picker, onProgress) {
   const step = Math.max(0.3, dur / 400);
   let fails = 0;
   for (let t = 0; t <= dur + 1e-6; t += step) {
-    video.currentTime = Math.min(t, Math.max(0, dur - 0.05));
-    try { await waitEvent(video, "seeked", 3000); fails = 0; }
+    /* 今と同じ位置へのシークは seeked が来ないことがあるので、先頭は少しだけずらす */
+    video.currentTime = Math.min(Math.max(t, 0.02), Math.max(0, dur - 0.05));
+    try { await waitEvent(video, "seeked", 4000); fails = 0; }
     catch (e) { if (++fails >= 2) return false; continue; }
     picker.offer(t);
     if (onProgress) onProgress(Math.min(1, t / dur), picker.frames.length);
@@ -1991,15 +1992,40 @@ async function scanByPlaying(video, dur, picker, onProgress) {
     video.play().catch(err => { clearInterval(iv); reject(new Error("動画を再生できませんでした")); });
   });
 }
+/* 動画を読み込んで、最初のコマが描ける状態にする。
+   iPhoneのSafariは、画面に無い動画やpreloadの指定だけではデータを読み込まず loadeddata が来ないことがあるため、
+   ①ページ内（見えない位置）に置く ②load()を明示 ③メタデータ取得後に一瞬だけ再生→停止してデコードを始めさせる */
+async function prepareVideo(video, file) {
+  const detail = () => `（形式：${file.type || "不明"}、${(file.size / 1048576).toFixed(1)}MB、状態${video.readyState}${video.error ? "、エラー" + video.error.code : ""}）`;
+  const failed = new Promise((_, reject) => video.addEventListener("error", () => reject(new Error("この動画はこの端末で再生できない形式のようです" + detail())), { once: true }));
+  failed.catch(() => {});
+  const race = (p) => Promise.race([p, failed]);
+  video.load();
+  if (video.readyState < 1) {
+    try { await race(waitEvent(video, "loadedmetadata", 20000)); }
+    catch (e) { if (/形式/.test(e.message)) throw e; throw new Error("動画の読み込みが始まりませんでした" + detail()); }
+  }
+  if (video.readyState < 2) {
+    try { await race(video.play()); } catch (e) { if (/形式/.test(e && e.message || "")) throw e; }
+    if (video.readyState < 2) { try { await race(waitEvent(video, "loadeddata", 15000)); } catch (e) { if (/形式/.test(e.message)) throw e; } }
+    video.pause();
+  }
+  if (video.readyState < 2) throw new Error("動画の画面を取り出せませんでした" + detail());
+}
 async function extractVideoFrames(file, onProgress) {
   const url = URL.createObjectURL(file);
   const video = document.createElement("video");
-  video.muted = true; video.playsInline = true; video.preload = "auto"; video.src = url;
+  video.muted = true; video.defaultMuted = true; video.playsInline = true;
+  video.setAttribute("muted", ""); video.setAttribute("playsinline", ""); video.setAttribute("webkit-playsinline", "");
+  video.preload = "auto";
+  /* display:none だとiOSでデコードされないことがあるので、画面外に小さく置く */
+  video.style.cssText = "position:fixed;left:-10px;top:-10px;width:2px;height:2px;opacity:0.01;pointer-events:none";
+  document.body.appendChild(video);
+  video.src = url;
   try {
-    try { await waitEvent(video, "loadeddata", 20000); }
-    catch (e) { throw new Error("この動画を読み込めませんでした。この端末では再生できない形式の可能性があります（iPhoneで録画した動画は、そのiPhoneから取り込んでください）"); }
+    await prepareVideo(video, file);
     const w = video.videoWidth, h = video.videoHeight;
-    if (!w || !h) throw new Error("動画の画面を読み取れませんでした");
+    if (!w || !h) throw new Error("動画の画面サイズを読み取れませんでした");
     const dur = video.duration;
     let picker = makeFramePicker(video, w, h);
     let ok = isFinite(dur) && dur > 0 && await scanBySeeking(video, dur, picker, onProgress);
@@ -2012,7 +2038,7 @@ async function extractVideoFrames(file, onProgress) {
       return Array.from({ length: REC_MAX_FRAMES }, (_, i) => frames[Math.floor(i * k)]);
     }
     return frames;
-  } finally { video.removeAttribute("src"); video.load(); URL.revokeObjectURL(url); }
+  } finally { try { video.pause(); } catch (e) {} video.removeAttribute("src"); video.load(); video.remove(); URL.revokeObjectURL(url); }
 }
 async function imageFileToJpeg(file) {
   const url = URL.createObjectURL(file);
@@ -2456,7 +2482,11 @@ function renderImport() {
       const pv = $("#impPreview"); if (pv) pv.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
       if (err && err.noKey) { setStatus(""); toast("設定画面でGemini APIキーを登録してください"); }
-      else if (statusEl) $("#recStatus").innerHTML = '<span style="color:var(--minus);display:inline-block;max-width:520px;line-height:1.6">⚠️ ' + esc((err && err.message) || "読み取りに失敗しました") + "</span>";
+      else if (statusEl) {
+        const msg = (err && err.message) || "読み取りに失敗しました";
+        const tip = /動画/.test(msg) ? "<br>お手数ですが、この画面のスクリーンショットをClaudeに送ってください。急ぎの場合は、履歴画面のスクショを複数枚まとめて選んでも取り込めます。" : "";
+        $("#recStatus").innerHTML = '<span style="color:var(--minus);display:inline-block;max-width:520px;line-height:1.6">⚠️ ' + esc(msg) + tip + "</span>";
+      }
     }
   };
 
@@ -3007,7 +3037,7 @@ function wireTips() {
 }
 
 /* ============================================================ SETTINGS ============================================================ */
-const APP_VERSION = "2.2";
+const APP_VERSION = "2.3";
 function getTheme() { try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; } }
 const THEME_KEY = "kakeibo-theme";
 function applyTheme(t) {
