@@ -245,7 +245,8 @@ main{max-width:1120px;margin:0 auto;padding:16px 16px 40px;display:grid;grid-tem
 .xmain{flex:1;min-width:0;display:flex;flex-direction:column}
 .xl{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xs{font-size:11.5px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.xn{font-size:12px;line-height:1.45;color:var(--ink2);margin-top:2px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.xs.memo{white-space:normal;line-height:1.5;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.xs.memo b{font-weight:500;color:var(--ink2)}
 .xa{font-size:15px;font-weight:800;white-space:nowrap}
 .xrow.muted .xa{color:var(--ink3);font-weight:600}
 .xrow .caret{color:var(--ink3);font-size:12px;width:12px}
@@ -1205,9 +1206,9 @@ function expRowHtml(e, ym, opts) {
   const c = catById(e.cat);
   const charge = isChargeExpense(e);
   return `<button type="button" class="xrow${charge ? " muted" : ""}" data-id="${esc(e.id)}" data-ym="${ym}">
-    <span class="xic" style="--c:${c.color}">${catIcon(c)}</span>
+    <span class="xic" style="--c:${c.color}" title="${esc(c.name)}">${catIcon(c)}</span>
     <span class="xmain"><span class="xl">${e.recurringId ? '<span class="pin" title="毎月の固定費">📌</span>' : ""}${esc(e.label)}</span>
-      <span class="xs">${opts && opts.showYm ? ymLabel(ym) : ""}${e.day}日 ・ ${esc(c.name)}${charge ? " ・ 合計に含めない" : ""}</span>${e.memo ? `<span class="xn">📝 ${esc(e.memo)}</span>` : ""}</span>
+      <span class="xs${e.memo ? " memo" : ""}">${opts && opts.showYm ? ymLabel(ym) : ""}${e.day}日${charge ? " ・ 合計に含めない" : ""}${e.memo ? ` ・ <b>${esc(e.memo)}</b>` : ""}</span></span>
     <span class="xa num">${yen(e.amount)}</span>
   </button>`;
 }
@@ -3145,7 +3146,7 @@ function wireTips() {
 }
 
 /* ============================================================ SETTINGS ============================================================ */
-const APP_VERSION = "2.7";
+const APP_VERSION = "2.8";
 function getTheme() { try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; } }
 const THEME_KEY = "kakeibo-theme";
 function applyTheme(t) {
