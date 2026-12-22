@@ -245,6 +245,7 @@ main{max-width:1120px;margin:0 auto;padding:16px 16px 40px;display:grid;grid-tem
 .xmain{flex:1;min-width:0;display:flex;flex-direction:column}
 .xl{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xs{font-size:11.5px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xn{font-size:12px;line-height:1.45;color:var(--ink2);margin-top:2px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .xa{font-size:15px;font-weight:800;white-space:nowrap}
 .xrow.muted .xa{color:var(--ink3);font-weight:600}
 .xrow .caret{color:var(--ink3);font-size:12px;width:12px}
@@ -549,6 +550,8 @@ const DEFAULT_CATS = [
   { id: "eatout",  name: "外食費",     color: "#f08c2e", icon: "🍽️" },
   { id: "furn",    name: "家具家電",   color: "#7a5c3e", icon: "🛋️" },
   { id: "cloth",   name: "衣料品",     color: "#b05fc4", icon: "👕" },
+  { id: "beauty",  name: "美容",       color: "#c2468f", icon: "💇" },
+  { id: "tax",     name: "税金",       color: "#5d6b7a", icon: "🏛️" },
   { id: "special", name: "特別支出",   color: "#9085e9" },
   { id: "legacy",  name: "過去データ", color: "#a8a69e" },
   { id: "other",   name: "その他",     color: "#898781" }
@@ -556,6 +559,8 @@ const DEFAULT_CATS = [
 
 /* ---------- built-in categorization keywords ---------- */
 const KW = [
+  ["tax",    ["税金","住民税","市県民税","都民税","県民税","市民税","所得税","固定資産税","都市計画税","自動車税","重量税","国税","都税","県税","府税","市税","納税","税務署"]],
+  ["beauty", ["美容","理容","理髪","床屋","ヘアサロン","ヘアーサロン","ヘアカット","ヘアメイク","HAIR SALON","HAIR MAKE","QBハウス","QB HOUSE","ネイル","まつげ","マツエク","脱毛","エステサロン","エステティック","ホットペッパービューティー","コスメ","化粧品"]],
   ["eatout", ["マクドナルド","モスバーガー","吉野家","すき家","松屋","なか卯","ガスト","バーミヤン","ジョナサン","デニーズ","ココス","サイゼリヤ","びっくりドンキー","くら寿司","スシロー","はま寿司","かっぱ寿司","丸亀","はなまる","ケンタッキー","ミスタードーナツ","ミスド","スターバックス","スタバ","ドトール","タリーズ","コメダ","サーティワン","鳥貴族","CoCo壱","ココイチ","大戸屋","やよい軒","リンガーハット","餃子の王将","日高屋","UBER EATS","ウーバーイーツ","出前館","WOLT","レストラン","食堂","居酒屋","ラーメン","焼肉","寿司","そば","うどん","カフェ","CAFE","珈琲","COFFEE"]],
   ["furn",  ["ヤマダ電機","ヤマダデンキ","ビックカメラ","ヨドバシ","ケーズデンキ","エディオン","ノジマ","ジョーシン","上新電機","コジマ","IKEA","イケア","大塚家具","家具","家電","電器"]],
   ["cloth", ["ユニクロ","UNIQLO","ジーユー","しまむら","アベイル","ZARA","H&M","ワークマン","ABCマート","ABC-MART","洋服の青山","AOKI","アオキ","ライトオン","グローバルワーク","無印良品 衣料","ZOZOTOWN","ゾゾタウン","衣料","洋服","靴"]],
@@ -634,6 +639,17 @@ function migrate() {
       s.categories.splice(at, 0, { ...def });
     });
     s.catsAdded21 = true; touched = true;
+  }
+  /* v2.7：カテゴリ「美容」「税金」を追加（1回だけ。同じ名前で自作済みなら増やさない） */
+  if (Array.isArray(s.categories) && !s.catsAdded27) {
+    ["beauty", "tax"].forEach(id => {
+      const def = DEFAULT_CATS.find(c => c.id === id);
+      if (s.categories.some(c => c.id === id || c.name === def.name)) return;
+      let at = s.categories.findIndex(c => c.id === "special" || c.id === "legacy" || c.id === "other");
+      if (at < 0) at = s.categories.length;
+      s.categories.splice(at, 0, { ...def });
+    });
+    s.catsAdded27 = true; touched = true;
   }
   if (touched) { try { localStorage.setItem(LS_KEY, JSON.stringify(DB)); } catch (e) {} }
   /* 支出をタップして編集するにはidが必要。idの無い古いデータにはメモリ上で付与する（次の保存時に一緒に保存される） */
@@ -720,7 +736,7 @@ const ICON = {
 const svg = (name, size) => `<svg class="ico" viewBox="0 0 24 24" width="${size || 22}" height="${size || 22}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name] || ""}</svg>`;
 
 /* カテゴリのアイコン（絵文字）。ユーザーが設定画面で変えた場合は category.icon を優先 */
-const CAT_ICONS = { food: "🍙", loan: "🏠", util: "💡", water: "🚰", comm: "📱", schol: "🎓", gas: "⛽", daily: "🧴", subsc: "🔁", fun: "🎮", insur: "🛡️", kids: "🧸", med: "💊", social: "🎁", eatout: "🍽️", furn: "🛋️", cloth: "👕", special: "✨", legacy: "🗄️", other: "📦" };
+const CAT_ICONS = { food: "🍙", loan: "🏠", util: "💡", water: "🚰", comm: "📱", schol: "🎓", gas: "⛽", daily: "🧴", subsc: "🔁", fun: "🎮", insur: "🛡️", kids: "🧸", med: "💊", social: "🎁", eatout: "🍽️", furn: "🛋️", cloth: "👕", beauty: "💇", tax: "🏛️", special: "✨", legacy: "🗄️", other: "📦" };
 const catIcon = c => (c && c.icon) || CAT_ICONS[c && c.id] || "🏷️";
 const userCats = () => DB.settings.categories.filter(c => c.id !== "legacy");
 
@@ -1046,7 +1062,7 @@ function renderBook() {
     <div class="card" style="order:1">
       <div class="card-h"><h2><span class="em">🧾</span>支出</h2><span class="sp num" style="color:var(--minus);font-size:15px">${yen(exp)}</span></div>
       <div class="toolbar">
-        <div class="search">${svg("search", 18)}<input type="search" id="xSearch" placeholder="店名・金額で検索" value="${esc(state.search)}" autocomplete="off"></div>
+        <div class="search">${svg("search", 18)}<input type="search" id="xSearch" placeholder="店名・金額・備考で検索" value="${esc(state.search)}" autocomplete="off"></div>
         <div class="seg" role="tablist">
           <button type="button" data-mode="cat" class="${state.listMode === "cat" ? "on" : ""}">カテゴリ別</button>
           <button type="button" data-mode="date" class="${state.listMode === "date" ? "on" : ""}">日付順</button>
@@ -1131,7 +1147,7 @@ function renderExpList() {
   const ym = state.cur;
   const m = DB.months[ym] || { expenses: [] };
   const q = norm(state.search.trim()).replace(/[,，円¥￥]/g, "");
-  const match = e => !q || norm(e.label).includes(q) || String(Math.round(amtOf(e))).includes(q) || norm(catById(e.cat).name).includes(q);
+  const match = e => !q || norm(e.label).includes(q) || norm(e.memo).includes(q) || String(Math.round(amtOf(e))).includes(q) || norm(catById(e.cat).name).includes(q);
   const fc = state.filterCat && DB.settings.categories.some(c => c.id === state.filterCat) ? state.filterCat : null;
   let html = "";
   if (fc) {
@@ -1191,7 +1207,7 @@ function expRowHtml(e, ym, opts) {
   return `<button type="button" class="xrow${charge ? " muted" : ""}" data-id="${esc(e.id)}" data-ym="${ym}">
     <span class="xic" style="--c:${c.color}">${catIcon(c)}</span>
     <span class="xmain"><span class="xl">${e.recurringId ? '<span class="pin" title="毎月の固定費">📌</span>' : ""}${esc(e.label)}</span>
-      <span class="xs">${opts && opts.showYm ? ymLabel(ym) : ""}${e.day}日 ・ ${esc(c.name)}${charge ? " ・ 合計に含めない" : ""}</span></span>
+      <span class="xs">${opts && opts.showYm ? ymLabel(ym) : ""}${e.day}日 ・ ${esc(c.name)}${charge ? " ・ 合計に含めない" : ""}</span>${e.memo ? `<span class="xn">📝 ${esc(e.memo)}</span>` : ""}</span>
     <span class="xa num">${yen(e.amount)}</span>
   </button>`;
 }
@@ -1445,6 +1461,7 @@ function openAddSheet(preset) {
         <datalist id="aLabelList">${hist.labels.map(l => `<option value="${esc(l)}">`).join("")}</datalist></div>
       <div class="field"><span class="flabel">カテゴリ <span class="note" id="aGuessNote" style="font-weight:600"></span></span>${catGridHtml("aCats", selCat)}</div>
       <div class="field"><label for="aDate">日付</label><input id="aDate" type="date" value="${defDate}"></div>
+      <div class="field"><label for="aMemo">備考（なくてもOK）</label><input id="aMemo" type="text" maxlength="200" placeholder="例：母の誕生日プレゼント"></div>
       <label class="check"><input type="checkbox" id="eFixed">📌 毎月の固定費として登録する</label>
       <div class="sub-opts" id="eFixedOpts" hidden>
         <label class="check"><input type="checkbox" id="eFixedForward" checked>来月以降も毎月自動で追加する</label>
@@ -1488,7 +1505,8 @@ function openAddSheet(preset) {
       const ym = dv.slice(0, 7), day = Number(dv.slice(8, 10)) || 1;
       const lbl = label.value.trim();
       const cat = selCat || guessCat(lbl) || "other";
-      const entry = { id: uid(), day, label: lbl || catById(cat).name, amount, cat };
+      const memo = $("#aMemo", panel).value.trim();
+      const entry = { id: uid(), day, label: lbl || catById(cat).name, amount, cat, ...(memo ? { memo } : {}) };
       const added = [{ ym, id: entry.id }];
       let recId = null, msg = `${catById(cat).name} ${yen(amount)} を追加しました`;
       if ($("#eFixed", panel).checked) {
@@ -1525,7 +1543,7 @@ function openAddSheet(preset) {
       render();
       toast(msg, { undo });
       if (keepOpen) {
-        amt.value = ""; label.value = ""; selCat = null; manualCat = false; paint();
+        amt.value = ""; label.value = ""; $("#aMemo", panel).value = ""; selCat = null; manualCat = false; paint();
         $("#eFixed", panel).checked = false; $("#eFixedOpts", panel).hidden = true;
         amt.focus();
       } else closeSheet();
@@ -1546,6 +1564,7 @@ function openEditSheet(ym, id) {
     <form id="edForm" class="sheet-body" autocomplete="off">
       <div class="amt-big"><span class="ym">¥</span><input id="edAmt" type="text" inputmode="numeric" value="${fmtIn(e0.amount)}" aria-label="金額"><span class="yu">円</span></div>
       <div class="field"><label for="edLabel">内容</label><input id="edLabel" type="text" value="${esc(e0.label)}"></div>
+      <div class="field"><label for="edMemo">備考</label><input id="edMemo" type="text" maxlength="200" value="${esc(e0.memo || "")}" placeholder="例：母の誕生日プレゼント"></div>
       <div class="field"><span class="flabel">カテゴリ</span>${catGridHtml("edCats", selCat)}</div>
       <div class="field"><label for="edDate">日付</label><input id="edDate" type="date" value="${dateStr(ym, e0.day)}" ${isRec ? `min="${ym}-01" max="${dateStr(ym, 31)}"` : ""}></div>
       ${isRec ? '<div class="hint" style="margin:0">📌 毎月の固定費から自動で追加された項目です。ここで変えた金額は<b>この月だけ</b>に反映されます（来月以降の金額は「収支」画面下の「毎月の固定費」から変更できます）。</div>' : ""}
@@ -1570,6 +1589,9 @@ function openEditSheet(ym, id) {
       let learned = false;
       if (selCat !== e.cat && selCat) learned = learnRule(lbl, selCat);
       Object.assign(e, { amount, label: lbl, cat: selCat || e.cat, day: newDay });
+      /* Firestoreはundefinedを保存できないので、空欄なら項目ごと消す */
+      const memo = $("#edMemo", panel).value.trim();
+      if (memo) e.memo = memo; else delete e.memo;
       if (newYM !== ym && !isRec) {
         DB.months[ym].expenses = DB.months[ym].expenses.filter(x => x.id !== id);
         monthOf(newYM, true).expenses.push(e);
@@ -1603,6 +1625,14 @@ function openEditSheet(ym, id) {
 
 /* ---------- categorize ---------- */
 const norm = s => String(s || "").normalize("NFKC").toUpperCase();
+/* 組み込みカテゴリのidを、いま実在するカテゴリのidに直す。同じ名前で自作されていればそれを使い、無ければnull */
+function resolveCatId(id) {
+  const cats = DB.settings.categories;
+  if (cats.some(c => c.id === id)) return id;
+  const def = DEFAULT_CATS.find(c => c.id === id);
+  const same = def && cats.find(c => c.name === def.name);
+  return same ? same.id : null;
+}
 function guessCat(label) {
   if (!label) return null;
   const L = norm(label);
@@ -1610,7 +1640,9 @@ function guessCat(label) {
     if (r.kw && L.includes(norm(r.kw))) return r.cat;
   }
   for (const [cat, words] of KW) {
-    for (const w of words) if (L.includes(norm(w))) return cat;
+    if (!words.some(w => L.includes(norm(w)))) continue;
+    const id = resolveCatId(cat);
+    if (id) return id;
   }
   return null;
 }
@@ -3113,7 +3145,7 @@ function wireTips() {
 }
 
 /* ============================================================ SETTINGS ============================================================ */
-const APP_VERSION = "2.6";
+const APP_VERSION = "2.7";
 function getTheme() { try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; } }
 const THEME_KEY = "kakeibo-theme";
 function applyTheme(t) {
@@ -3121,8 +3153,8 @@ function applyTheme(t) {
   if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
   else document.documentElement.removeAttribute("data-theme");
 }
-/* ---------- 過去の支出を新しいカテゴリ（外食費・家具家電・衣料品）へ振り分け直す ---------- */
-const RECAT_TARGETS = ["eatout", "furn", "cloth"];
+/* ---------- 過去の支出を新しいカテゴリ（外食費・家具家電・衣料品・美容・税金）へ振り分け直す ---------- */
+const RECAT_TARGETS = ["eatout", "furn", "cloth", "beauty", "tax"];
 /* 学習済みルールは見ず、組み込みキーワードだけで新カテゴリを判定する（「マクドナルド→食費」のような古い学習を上書きするため） */
 function newCatByKeyword(label) {
   if (!label) return null;
@@ -3155,7 +3187,7 @@ function openRecatSheet() {
   const checked = list.map(() => true);
   const groups = RECAT_TARGETS.filter(t => list.some(x => x.to === t));
   const body = `
-    <div class="note" style="margin-bottom:6px">店名から判断して、<b>外食費・家具家電・衣料品</b>へ移せそうな過去の支出です。移したくない行はチェックを外してから「移す」を押してください（あとから「元に戻す」もできます）。</div>
+    <div class="note" style="margin-bottom:6px">店名から判断して、<b>外食費・家具家電・衣料品・美容・税金</b>へ移せそうな過去の支出です。移したくない行はチェックを外してから「移す」を押してください（あとから「元に戻す」もできます）。</div>
     ${groups.map(t => `
       <div class="recat-g">
         <label class="recat-gh"><input type="checkbox" class="rcAll" data-t="${t}" checked><span>${esc(catIcon(catById(t)))} ${esc(catName(t))}へ</span><span class="note num">${list.filter(x => x.to === t).length}件</span></label>
@@ -3310,7 +3342,7 @@ function renderSettings() {
       </div>
       <div class="frow" style="margin-top:14px;border-top:1px solid var(--hairline);padding-top:12px">
         <button type="button" class="btn ghost mini" id="recatBtn">🔁 過去の支出を新しいカテゴリへ振り分け直す</button>
-        <span class="note">外食費・家具家電・衣料品の店を、一覧で確認してから移せます</span>
+        <span class="note">外食費・家具家電・衣料品・美容・税金にあたる支出を、一覧で確認してから移せます</span>
       </div>
     </div>
     ${s.rules && s.rules.length ? `
